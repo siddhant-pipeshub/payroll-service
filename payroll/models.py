@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from .period import Period
+
+
+@dataclass(frozen=True)
+class Employee:
+    id: str
+    name: str
+    annual_ctc: Decimal
+    join_date: date
+    exit_date: date | None = None
+    tds_rate: Decimal = Decimal(0)  # income tax withheld, as a share of taxable pay (from the employee's declaration)
+
+    def active_in(self, period: Period) -> bool:
+        return self.join_date <= period.last and (self.exit_date is None or self.exit_date >= period.first)
+
+
+@dataclass(frozen=True)
+class PayLine:
+    code: str
+    label: str
+    kind: str  # "earning" or "deduction"
+    amount: Decimal
+
+
+@dataclass(frozen=True)
+class Payslip:
+    employee: Employee
+    period: Period
+    lines: tuple[PayLine, ...]
+    net_pay: Decimal
+
+    @property
+    def earnings(self) -> Decimal:
+        return sum((line.amount for line in self.lines if line.kind == "earning"), Decimal(0))
+
+    @property
+    def deductions(self) -> Decimal:
+        return sum((line.amount for line in self.lines if line.kind == "deduction"), Decimal(0))
