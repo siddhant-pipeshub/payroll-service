@@ -1,0 +1,53 @@
+"""One employee's payslip for one month."""
+
+from decimal import Decimal
+
+from .models import Employee, PayLine, Payslip
+from .money import to_paise
+from .period import Period
+from .proration import prorate_joiner, prorate_leaver
+
+BASIC_SHARE = Decimal("0.40")  # basic is 40% of monthly CTC
+HRA_SHARE = Decimal("0.50")  # house rent allowance is 50% of basic
+PF_RATE = Decimal("0.12")  # employee provident fund contribution: 12% of basic
+PROFESSIONAL_TAX = Decimal("200")  # Karnataka, per month
+
+
+def monthly_pay(emp: Employee, period: Period) -> Decimal:
+    """This month's share of the annual CTC, pro-rated in the joining and leaving months."""
+    pay = emp.annual_ctc / 12
+    if emp.join_date > period.first:
+        pay = prorate_joiner(pay, emp.join_date, period)
+    if emp.exit_date is not None and emp.exit_date < period.last:
+        pay = prorate_leaver(pay, emp.exit_date, period)
+    return pay
+
+
+def build_payslip(emp: Employee, period: Period) -> Payslip:
+    if not emp.active_in(period):
+        raise ValueError(f"{emp.id} is not employed in {period}")
+    pay = monthly_pay(emp, period)
+    basic = pay * BASIC_SHARE
+    hra = basic * HRA_SHARE
+    special = pay - basic - hra
+    pf = basic * PF_RATE
+    tds = (pay - pf) * emp.tds_rate
+    earnings = [("BASIC", "Basic", basic), ("HRA", "House rent allowance", hra), ("SPECIAL", "Special allowance", special)]
+    deductions = [("PF", "Provident fund", pf), ("PT", "Professional tax", PROFESSIONAL_TAX), ("TDS", "Income tax (TDS)", tds)]
+    lines = tuple(PayLine(code, label, "earning", to_paise(amount)) for code, label, amount in earnings) + tuple(
+        PayLine(code, label, "deduction", to_paise(amount)) for code, label, amount in deductions
+    )
+    net = to_paise(pay - pf - PROFESSIONAL_TAX - tds)
+    return Payslip(emp, period, lines, net)
+
+
+def render(slip: Payslip) -> str:
+    from .money import fmt
+
+    rows = [f"Payslip {slip.period}  {slip.employee.id}  {slip.employee.name}", ""]
+    for line in slip.lines:
+        sign = "" if line.kind == "earning" else "-"
+        rows.append(f"  {line.label:<24} {sign + fmt(line.amount):>16}")
+    rows += ["", f"  {'Gross earnings':<24} {fmt(slip.earnings):>16}", f"  {'Total deductions':<24} {fmt(slip.deductions):>16}",
+             f"  {'Net pay':<24} {fmt(slip.net_pay):>16}"]
+    return "\n".join(rows)
