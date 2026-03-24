@@ -13,3 +13,12 @@ def test_joiner_paid_from_joining_date():
 
 def test_leaver_paid_to_last_working_day():
     assert prorate_leaver(Decimal(30000), date(2026, 9, 10), SEP) == Decimal(10000)
+
+
+def test_leaver_in_february_counts_calendar_days():
+    # Farhan's final settlement (SRE-958): last day 14 Feb 2026 is half of a 28-day month, not 14/30.
+    assert prorate_leaver(Decimal(28000), date(2026, 2, 14), Period(2026, 2)) == Decimal(14000)
+
+
+def test_leaver_in_a_31_day_month():
+    assert prorate_leaver(Decimal(31000), date(2026, 3, 20), Period(2026, 3)) == Decimal(20000)
