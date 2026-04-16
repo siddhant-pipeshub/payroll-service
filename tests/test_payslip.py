@@ -1,6 +1,9 @@
 from datetime import date
 from decimal import Decimal
 
+import pytest
+
+from payroll import employees
 from payroll.models import Employee
 from payroll.payslip import build_payslip
 from payroll.period import Period
@@ -24,7 +27,22 @@ def test_full_month_components():
 
 
 def test_not_employed_in_period():
-    import pytest
-
     with pytest.raises(ValueError):
         build_payslip(emp(1200000, join_date=date(2026, 4, 1)), MAR)
+
+
+# SRE-959: March payslips showed a net pay one paisa away from earnings minus deductions, and the bank file total
+# did not match the register. Every amount on a payslip is rounded first and the totals add up the rounded lines.
+@pytest.mark.parametrize("ctc", ["1412000", "1567300", "2210750", "1104600", "987500", "1835000", "1234567.89"])
+@pytest.mark.parametrize("period", [Period(2026, 2), MAR])
+def test_net_pay_is_exactly_earnings_minus_deductions(ctc, period):
+    slip = build_payslip(emp(ctc, tds_rate=Decimal("0.11"), join_date=date(2026, 2, 10)), period)
+    assert slip.net_pay == slip.earnings - slip.deductions
+
+
+def test_lines_add_up_to_the_totals():
+    for e in employees.load():
+        if e.active_in(MAR):
+            slip = build_payslip(e, MAR)
+            assert slip.earnings == sum(line.amount for line in slip.lines if line.kind == "earning")
+            assert slip.net_pay == slip.earnings - slip.deductions

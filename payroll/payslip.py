@@ -34,11 +34,13 @@ def build_payslip(emp: Employee, period: Period) -> Payslip:
     tds = (pay - pf) * emp.tds_rate
     earnings = [("BASIC", "Basic", basic), ("HRA", "House rent allowance", hra), ("SPECIAL", "Special allowance", special)]
     deductions = [("PF", "Provident fund", pf), ("PT", "Professional tax", PROFESSIONAL_TAX), ("TDS", "Income tax (TDS)", tds)]
+    # Round every line to the paisa first, then add up the rounded lines: the payslip, the register and the bank
+    # file must agree to the paisa (SRE-959). Net pay is never rounded on its own.
     lines = tuple(PayLine(code, label, "earning", to_paise(amount)) for code, label, amount in earnings) + tuple(
         PayLine(code, label, "deduction", to_paise(amount)) for code, label, amount in deductions
     )
-    net = to_paise(pay - pf - PROFESSIONAL_TAX - tds)
-    return Payslip(emp, period, lines, net)
+    slip = Payslip(emp, period, lines, Decimal(0))
+    return Payslip(emp, period, lines, slip.earnings - slip.deductions)
 
 
 def render(slip: Payslip) -> str:
