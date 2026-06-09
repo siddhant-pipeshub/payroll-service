@@ -20,6 +20,7 @@ def load(path: Path = SAMPLE) -> list[Employee]:
                 join_date=date.fromisoformat(row["join_date"]),
                 exit_date=date.fromisoformat(row["exit_date"]) if row["exit_date"] else None,
                 tds_rate=Decimal(row["tds_rate"] or "0"),
+                unused_leave_days=int(row.get("unused_leave_days") or 0),
             )
             for row in csv.DictReader(f)
         ]

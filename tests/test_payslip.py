@@ -46,3 +46,9 @@ def test_lines_add_up_to_the_totals():
             slip = build_payslip(e, MAR)
             assert slip.earnings == sum(line.amount for line in slip.lines if line.kind == "earning")
             assert slip.net_pay == slip.earnings - slip.deductions
+
+
+def test_final_settlement_pays_unused_leave():
+    leaver = emp(1200000, exit_date=date(2026, 3, 31), unused_leave_days=6)
+    assert amounts(build_payslip(leaver, MAR))["LEAVE"] == Decimal("8000.00")  # 40,000 basic / 30 * 6
+    assert "LEAVE" not in amounts(build_payslip(emp(1200000), MAR))

@@ -15,6 +15,7 @@ class Employee:
     join_date: date
     exit_date: date | None = None
     tds_rate: Decimal = Decimal(0)  # income tax withheld, as a share of taxable pay (from the employee's declaration)
+    unused_leave_days: int = 0  # earned leave left on the last day, paid out in the final settlement
 
     def active_in(self, period: Period) -> bool:
         return self.join_date <= period.last and (self.exit_date is None or self.exit_date >= period.first)

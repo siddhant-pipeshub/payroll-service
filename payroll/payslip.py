@@ -5,7 +5,7 @@ from decimal import Decimal
 from .models import Employee, PayLine, Payslip
 from .money import to_paise
 from .period import Period
-from .proration import prorate_joiner, prorate_leaver
+from .proration import leave_encashment, prorate_joiner, prorate_leaver
 
 BASIC_SHARE = Decimal("0.40")  # basic is 40% of monthly CTC
 HRA_SHARE = Decimal("0.50")  # house rent allowance is 50% of basic
@@ -30,9 +30,13 @@ def build_payslip(emp: Employee, period: Period) -> Payslip:
     basic = pay * BASIC_SHARE
     hra = basic * HRA_SHARE
     special = pay - basic - hra
+    earnings = [("BASIC", "Basic", basic), ("HRA", "House rent allowance", hra), ("SPECIAL", "Special allowance", special)]
+    if emp.exit_date is not None and period.first <= emp.exit_date <= period.last and emp.unused_leave_days:
+        encashed = leave_encashment(emp.annual_ctc / 12 * BASIC_SHARE, emp.unused_leave_days)
+        earnings.append(("LEAVE", "Leave encashment", encashed))
+        pay += encashed  # taxable, but not part of basic for provident fund
     pf = basic * PF_RATE
     tds = (pay - pf) * emp.tds_rate
-    earnings = [("BASIC", "Basic", basic), ("HRA", "House rent allowance", hra), ("SPECIAL", "Special allowance", special)]
     deductions = [("PF", "Provident fund", pf), ("PT", "Professional tax", PROFESSIONAL_TAX), ("TDS", "Income tax (TDS)", tds)]
     # Round every line to the paisa first, then add up the rounded lines: the payslip, the register and the bank
     # file must agree to the paisa (SRE-959). Net pay is never rounded on its own.
