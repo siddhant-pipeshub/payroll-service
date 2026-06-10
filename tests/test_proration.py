@@ -2,7 +2,7 @@ from datetime import date
 from decimal import Decimal
 
 from payroll.period import Period
-from payroll.proration import prorate_joiner, prorate_leaver
+from payroll.proration import leave_encashment, prorate_joiner, prorate_leaver
 
 SEP = Period(2026, 9)
 
@@ -22,3 +22,8 @@ def test_leaver_in_february_counts_calendar_days():
 
 def test_leaver_in_a_31_day_month():
     assert prorate_leaver(Decimal(31000), date(2026, 3, 20), Period(2026, 3)) == Decimal(20000)
+
+
+def test_leave_encashment_is_basic_over_30_per_day():
+    # Payroll policy §4: a 30th of monthly basic per day, in a 28-day month too.
+    assert leave_encashment(Decimal(40000), 9) == Decimal(12000)
