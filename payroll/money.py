@@ -1,14 +1,16 @@
-"""Money amounts are Decimals in rupees."""
+"""Money amounts are Decimals in the office's currency (INR, GBP, CAD)."""
 
 from decimal import ROUND_HALF_UP, Decimal
 
-PAISA = Decimal("0.01")
+MINOR_UNIT = Decimal("0.01")  # paisa, penny, cent
+
+SYMBOLS = {"INR": "₹", "GBP": "£", "CAD": "CA$"}
 
 
-def to_paise(amount: Decimal) -> Decimal:
-    """Round to whole paise, half up."""
-    return amount.quantize(PAISA, rounding=ROUND_HALF_UP)
+def to_minor(amount: Decimal) -> Decimal:
+    """Round to the currency's minor unit, half up."""
+    return amount.quantize(MINOR_UNIT, rounding=ROUND_HALF_UP)
 
 
-def fmt(amount: Decimal) -> str:
-    return f"₹{amount:,.2f}"
+def fmt(amount: Decimal, currency: str = "INR") -> str:
+    return f"{SYMBOLS.get(currency, currency + ' ')}{amount:,.2f}"

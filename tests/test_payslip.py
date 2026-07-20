@@ -52,3 +52,9 @@ def test_final_settlement_pays_unused_leave():
     leaver = emp(1200000, exit_date=date(2026, 3, 31), unused_leave_days=6)
     assert amounts(build_payslip(leaver, MAR))["LEAVE"] == Decimal("8000.00")  # 40,000 basic / 30 * 6
     assert "LEAVE" not in amounts(build_payslip(emp(1200000), MAR))
+
+
+def test_london_payslip_is_base_salary_less_tax():
+    slip = build_payslip(emp(78000, office="LON", tds_rate=Decimal("0.25")), MAR)
+    assert amounts(slip) == {"BASE": Decimal("6500.00"), "TAX": Decimal("1625.00")}
+    assert slip.currency == "GBP" and slip.net_pay == Decimal("4875.00")

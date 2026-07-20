@@ -3,7 +3,8 @@
 from decimal import Decimal
 
 from .models import Employee, PayLine, Payslip
-from .money import to_paise
+from .money import fmt, to_minor
+from .offices import OFFICES
 from .period import Period
 from .proration import leave_encashment, prorate_joiner, prorate_leaver
 
@@ -23,10 +24,7 @@ def monthly_pay(emp: Employee, period: Period) -> Decimal:
     return pay
 
 
-def build_payslip(emp: Employee, period: Period) -> Payslip:
-    if not emp.active_in(period):
-        raise ValueError(f"{emp.id} is not employed in {period}")
-    pay = monthly_pay(emp, period)
+def india_lines(emp: Employee, period: Period, pay: Decimal) -> tuple[list, list]:
     basic = pay * BASIC_SHARE
     hra = basic * HRA_SHARE
     special = pay - basic - hra
@@ -38,22 +36,34 @@ def build_payslip(emp: Employee, period: Period) -> Payslip:
     pf = basic * PF_RATE
     tds = (pay - pf) * emp.tds_rate
     deductions = [("PF", "Provident fund", pf), ("PT", "Professional tax", PROFESSIONAL_TAX), ("TDS", "Income tax (TDS)", tds)]
-    # Round every line to the paisa first, then add up the rounded lines: the payslip, the register and the bank
-    # file must agree to the paisa (SRE-959). Net pay is never rounded on its own.
-    lines = tuple(PayLine(code, label, "earning", to_paise(amount)) for code, label, amount in earnings) + tuple(
-        PayLine(code, label, "deduction", to_paise(amount)) for code, label, amount in deductions
+    return earnings, deductions
+
+
+def build_payslip(emp: Employee, period: Period) -> Payslip:
+    if not emp.active_in(period):
+        raise ValueError(f"{emp.id} is not employed in {period}")
+    pay = monthly_pay(emp, period)
+    if OFFICES[emp.office].india:
+        earnings, deductions = india_lines(emp, period, pay)
+    else:
+        earnings = [("BASE", "Base salary", pay)]
+        deductions = [("TAX", "Income tax withheld", pay * emp.tds_rate)]
+    # Round every line to the minor unit first, then add up the rounded lines: the payslip, the register and the
+    # bank file must agree to the paisa (SRE-959). Net pay is never rounded on its own.
+    lines = tuple(PayLine(code, label, "earning", to_minor(amount)) for code, label, amount in earnings) + tuple(
+        PayLine(code, label, "deduction", to_minor(amount)) for code, label, amount in deductions
     )
     slip = Payslip(emp, period, lines, Decimal(0))
     return Payslip(emp, period, lines, slip.earnings - slip.deductions)
 
 
 def render(slip: Payslip) -> str:
-    from .money import fmt
-
-    rows = [f"Payslip {slip.period}  {slip.employee.id}  {slip.employee.name}", ""]
+    cur = slip.currency
+    rows = [f"Payslip {slip.period}  {slip.employee.id}  {slip.employee.name}  ({slip.employee.office})", ""]
     for line in slip.lines:
         sign = "" if line.kind == "earning" else "-"
-        rows.append(f"  {line.label:<24} {sign + fmt(line.amount):>16}")
-    rows += ["", f"  {'Gross earnings':<24} {fmt(slip.earnings):>16}", f"  {'Total deductions':<24} {fmt(slip.deductions):>16}",
-             f"  {'Net pay':<24} {fmt(slip.net_pay):>16}"]
+        rows.append(f"  {line.label:<24} {sign + fmt(line.amount, cur):>16}")
+    rows += ["", f"  {'Gross earnings':<24} {fmt(slip.earnings, cur):>16}",
+             f"  {'Total deductions':<24} {fmt(slip.deductions, cur):>16}",
+             f"  {'Net pay':<24} {fmt(slip.net_pay, cur):>16}"]
     return "\n".join(rows)

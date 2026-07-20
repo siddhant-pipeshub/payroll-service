@@ -14,6 +14,7 @@ class Employee:
     annual_ctc: Decimal
     join_date: date
     exit_date: date | None = None
+    office: str = "BLR"
     tds_rate: Decimal = Decimal(0)  # income tax withheld, as a share of taxable pay (from the employee's declaration)
     unused_leave_days: int = 0  # earned leave left on the last day, paid out in the final settlement
 
@@ -35,6 +36,12 @@ class Payslip:
     period: Period
     lines: tuple[PayLine, ...]
     net_pay: Decimal
+
+    @property
+    def currency(self) -> str:
+        from .offices import OFFICES
+
+        return OFFICES[self.employee.office].currency
 
     @property
     def earnings(self) -> Decimal:
