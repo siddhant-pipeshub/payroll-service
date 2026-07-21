@@ -1,11 +1,11 @@
 # payroll-service
 
-Lumenfold's monthly payroll for the Bengaluru office: one payslip per employee, the payroll register that
+Lumenfold's monthly payroll for the Bengaluru, London and Toronto offices (US payroll runs on the provider): one payslip per employee, the payroll register that
 Accounting reconciles, and the bank transfer file that Treasury uploads.
 
 ```sh
 python -m payroll payslip E1001 2026-03          # one payslip
-python -m payroll run 2026-03                    # the register for the month
+python -m payroll run 2026-03 --office LON       # the register for one office and month (default BLR)
 pytest
 ```
 
