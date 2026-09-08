@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from .models import Employee, PayLine, Payslip
-from .money import fmt, to_minor
+from .money import fmt
 from .offices import OFFICES
 from .period import Period
 from .proration import leave_encashment, prorate_joiner, prorate_leaver
@@ -48,13 +48,11 @@ def build_payslip(emp: Employee, period: Period) -> Payslip:
     else:
         earnings = [("BASE", "Base salary", pay)]
         deductions = [("TAX", "Income tax withheld", pay * emp.tds_rate)]
-    # Round every line to the minor unit first, then add up the rounded lines: the payslip, the register and the
-    # bank file must agree to the paisa (SRE-959). Net pay is never rounded on its own.
-    lines = tuple(PayLine(code, label, "earning", to_minor(amount)) for code, label, amount in earnings) + tuple(
-        PayLine(code, label, "deduction", to_minor(amount)) for code, label, amount in deductions
+    # Lines keep full precision; Payslip rounds each total once (money.py).
+    lines = tuple(PayLine(code, label, "earning", amount) for code, label, amount in earnings) + tuple(
+        PayLine(code, label, "deduction", amount) for code, label, amount in deductions
     )
-    slip = Payslip(emp, period, lines, Decimal(0))
-    return Payslip(emp, period, lines, slip.earnings - slip.deductions)
+    return Payslip(emp, period, lines)
 
 
 def render(slip: Payslip) -> str:
@@ -62,7 +60,7 @@ def render(slip: Payslip) -> str:
     rows = [f"Payslip {slip.period}  {slip.employee.id}  {slip.employee.name}  ({slip.employee.office})", ""]
     for line in slip.lines:
         sign = "" if line.kind == "earning" else "-"
-        rows.append(f"  {line.label:<24} {sign + fmt(line.amount, cur):>16}")
+        rows.append(f"  {line.label:<24} {sign + fmt(line.shown, cur):>16}")
     rows += ["", f"  {'Gross earnings':<24} {fmt(slip.earnings, cur):>16}",
              f"  {'Total deductions':<24} {fmt(slip.deductions, cur):>16}",
              f"  {'Net pay':<24} {fmt(slip.net_pay, cur):>16}"]
