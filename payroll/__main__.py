@@ -30,6 +30,7 @@ def main() -> None:
     slips = [build_payslip(e, args.period) for e in staff if e.office == args.office and e.active_in(args.period)]
     print(register.render(slips))
     if args.bank_file:
+        args.bank_file.parent.mkdir(parents=True, exist_ok=True)
         args.bank_file.write_text(bank_file(slips))
 
 
