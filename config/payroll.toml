@@ -1,0 +1,28 @@
+# payroll-service settings. Statutory rates that change every year are in payroll/rates.py;
+# the payroll rules themselves are in Confluence ("payroll-service: payroll rules").
+# Point PAYROLL_CONFIG at another file to try other settings locally.
+
+[calendar]
+# Changes that reach People Ops after the lock day go into next month's payroll.
+lock_day = 24
+# Salaries are paid on the last working day (Monday to Friday) of the month.
+
+[offices.BLR]
+city = "Bengaluru"
+country = "IN"
+state = "KA"
+currency = "INR"
+debit_account = "HDFC Bank 50200041172093"   # Lumenfold Technologies Pvt Ltd salary account
+
+[offices.LON]
+city = "London"
+country = "GB"
+currency = "GBP"
+debit_account = "Barclays 20-45-77 43918265"
+
+[offices.YYZ]
+city = "Toronto"
+country = "CA"
+state = "ON"
+currency = "CAD"
+debit_account = "RBC 00002-003 1047722"
