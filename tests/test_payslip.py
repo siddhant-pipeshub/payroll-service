@@ -56,7 +56,9 @@ def test_final_settlement_pays_unused_leave():
     assert "LEAVE" not in amounts(build_payslip(emp(1200000), MAR))
 
 
-def test_london_payslip_is_base_salary_less_tax():
+def test_london_payslip():
     slip = build_payslip(emp(78000, office="LON", tds_rate=Decimal("0.25")), MAR)
-    assert amounts(slip) == {"BASE": Decimal("6500.00"), "TAX": Decimal("1625.00")}
-    assert slip.currency == "GBP" and slip.net_pay == Decimal("4875.00")
+    # NI: 8% of 1,048-4,189 and 2% above; pension: 5% of 520-4,189, before tax
+    assert amounts(slip) == {"BASE": Decimal("6500.00"), "TAX": Decimal("1579.14"), "NI": Decimal("297.50"),
+                             "PENSION": Decimal("183.45")}
+    assert slip.currency == "GBP" and slip.net_pay == Decimal("4439.91")

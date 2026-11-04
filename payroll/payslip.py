@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+from .countries import uk
 from .models import Employee, PayLine, Payslip
 from .money import fmt
 from .offices import OFFICES
@@ -43,8 +44,11 @@ def build_payslip(emp: Employee, period: Period) -> Payslip:
     if not emp.active_in(period):
         raise ValueError(f"{emp.id} is not employed in {period}")
     pay = monthly_pay(emp, period)
-    if OFFICES[emp.office].india:
+    office = OFFICES[emp.office]
+    if office.india:
         earnings, deductions = india_lines(emp, period, pay)
+    elif office.country == "GB":
+        earnings, deductions = uk.lines(emp, period, pay)
     else:
         earnings = [("BASE", "Base salary", pay)]
         deductions = [("TAX", "Income tax withheld", pay * emp.tds_rate)]
