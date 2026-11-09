@@ -42,3 +42,45 @@ def uk(period: Period) -> UkRates:
         return UK[year]
     except KeyError:
         raise LookupError(f"no UK rates for the {year}/{(year + 1) % 100:02d} tax year in rates.py") from None
+
+
+@dataclass(frozen=True)
+class CanadaRates:
+    """Canada Pension Plan (CPP and the second additional contribution, CPP2) and Employment Insurance,
+    annual figures. Employers match CPP and CPP2 and pay 1.4 times the employee's EI premium."""
+
+    cpp_rate: D
+    cpp_basic_exemption: D
+    ympe: D  # year's maximum pensionable earnings
+    cpp2_rate: D
+    yampe: D  # year's additional maximum pensionable earnings
+    ei_rate: D
+    ei_max_insurable: D
+    ei_employer_multiple: D = D("1.4")
+
+    @property
+    def cpp_max(self) -> D:
+        return (self.ympe - self.cpp_basic_exemption) * self.cpp_rate
+
+    @property
+    def cpp2_max(self) -> D:
+        return (self.yampe - self.ympe) * self.cpp2_rate
+
+    @property
+    def ei_max(self) -> D:
+        return self.ei_max_insurable * self.ei_rate
+
+
+# Keyed by calendar year (CPP and EI maximums reset in January).
+CANADA = {
+    2024: CanadaRates(D("0.0595"), D("3500"), D("68500"), D("0.04"), D("73200"), D("0.0166"), D("63200")),
+    2025: CanadaRates(D("0.0595"), D("3500"), D("71300"), D("0.04"), D("81200"), D("0.0164"), D("65700")),
+    2026: CanadaRates(D("0.0595"), D("3500"), D("74600"), D("0.04"), D("85000"), D("0.0163"), D("68900")),
+}
+
+
+def canada(period: Period) -> CanadaRates:
+    try:
+        return CANADA[period.year]
+    except KeyError:
+        raise LookupError(f"no Canadian CPP/EI rates for {period.year} in rates.py") from None
