@@ -2,6 +2,7 @@
 
   payslip <employee-id> <YYYY-MM>                      one payslip
   run <YYYY-MM> [--office BLR] [--bank-file PATH]      the register for one office, and the bank transfer file
+  (payslip and run read the month's inputs from data/inputs/YYYY-MM.csv, or --inputs PATH)
   check                                                check the employee file and say what is wrong
 """
 
@@ -9,7 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import employees, register
+from . import employees, inputs, register
 from .bankfile import bank_file
 from .offices import OFFICES
 from .payslip import build_payslip, render
@@ -23,13 +24,27 @@ def find(staff: list, emp_id: str):
     raise SystemExit(f"no employee {emp_id} in the employee file")
 
 
+def month_inputs(args, staff) -> inputs.Inputs:
+    try:
+        return inputs.load(args.inputs or inputs.path_for(args.period), args.period, staff)
+    except inputs.InputsError as e:
+        print(e, file=sys.stderr)
+        raise SystemExit(2)
+
+
 def cmd_payslip(args, staff) -> None:
-    print(render(build_payslip(find(staff, args.employee), args.period)))
+    print(render(build_payslip(find(staff, args.employee), args.period, month_inputs(args, staff))))
 
 
 def cmd_run(args, staff) -> None:
-    slips = [build_payslip(e, args.period) for e in staff if e.office == args.office and e.active_in(args.period)]
+    month = month_inputs(args, staff)
+    slips = [build_payslip(e, args.period, month) for e in staff
+             if e.office == args.office and e.active_in(args.period)]
     print(register.render(slips))
+    for e in staff:
+        if e.office == args.office and e.active_in(args.period):
+            for message in month.for_employee(e).rejected:
+                print(f"note: {message}", file=sys.stderr)
     if args.bank_file:
         args.bank_file.parent.mkdir(parents=True, exist_ok=True)
         args.bank_file.write_text(bank_file(slips))
@@ -43,6 +58,7 @@ def cmd_check(args, staff) -> None:
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="payroll", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--employees", type=Path, default=employees.SAMPLE)
+    ap.add_argument("--inputs", type=Path, help="the month's inputs (default: data/inputs/YYYY-MM.csv)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     one = sub.add_parser("payslip")
     one.add_argument("employee")

@@ -57,10 +57,15 @@ def year_to_date(emp: Employee, period: Period, pay_for: Callable[[Period], Deci
     return ytd
 
 
-def lines(emp: Employee, period: Period, pay: Decimal, pay_for: Callable[[Period], Decimal]) -> tuple[list, list]:
-    c = month(pay, year_to_date(emp, period, pay_for), period)
+def lines(emp: Employee, period: Period, pay: Decimal, pay_for: Callable[[Period], Decimal],
+          taxable_extra: Decimal = ZERO) -> tuple[list, list]:
+    """`taxable_extra` (bonuses, taxable allowances) is pensionable and insurable like salary."""
+    # shortcut: the year to date counts salary only, not bonuses paid in earlier months; fine while bonuses are
+    # small next to the maximums, upgrade when payslips are archived and the year to date can be read back.
+    earned = pay + taxable_extra
+    c = month(earned, year_to_date(emp, period, pay_for), period)
     earnings = [("BASE", "Base salary", pay)]
-    deductions = [("TAX", "Income tax withheld", pay * emp.tds_rate)]
+    deductions = [("TAX", "Income tax withheld", earned * emp.tds_rate)]
     for code, label, amount in (("CPP", "Canada Pension Plan", c.cpp), ("CPP2", "CPP2", c.cpp2),
                                 ("EI", "Employment Insurance", c.ei)):
         if amount:  # nothing once the year's maximum is reached
