@@ -30,11 +30,13 @@ def employee_ni(pay: Decimal, period: Period) -> Decimal:
             + _band(pay, r.ni_upper_earnings_limit) * r.ni_additional_rate)
 
 
-def lines(emp: Employee, period: Period, pay: Decimal) -> tuple[list, list]:
-    pension = qualifying_earnings(pay, period) * uk(period).pension_employee_rate
-    tax = (pay - pension) * emp.tds_rate
+def lines(emp: Employee, period: Period, pay: Decimal, taxable_extra: Decimal = ZERO) -> tuple[list, list]:
+    """`taxable_extra` (bonuses, taxable allowances) is earnings for tax, NI and the pension like salary."""
+    earned = pay + taxable_extra
+    pension = qualifying_earnings(earned, period) * uk(period).pension_employee_rate
+    tax = (earned - pension) * emp.tds_rate
     earnings = [("BASE", "Base salary", pay)]
-    deductions = [("TAX", "Income tax (PAYE)", tax), ("NI", "National Insurance", employee_ni(pay, period))]
+    deductions = [("TAX", "Income tax (PAYE)", tax), ("NI", "National Insurance", employee_ni(earned, period))]
     if pension:
         deductions.append(("PENSION", "Pension (net pay)", pension))
     return earnings, deductions

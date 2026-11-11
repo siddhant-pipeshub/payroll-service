@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from .countries import canada, uk
+from .inputs import NONE, Inputs
 from .models import Employee, PayLine, Payslip
 from .money import fmt
 from .offices import OFFICES
@@ -25,7 +26,7 @@ def monthly_pay(emp: Employee, period: Period) -> Decimal:
     return pay
 
 
-def india_lines(emp: Employee, period: Period, pay: Decimal) -> tuple[list, list]:
+def india_lines(emp: Employee, period: Period, pay: Decimal, taxable_extra: Decimal = Decimal(0)) -> tuple[list, list]:
     basic = pay * BASIC_SHARE
     hra = basic * HRA_SHARE
     special = pay - basic - hra
@@ -34,26 +35,30 @@ def india_lines(emp: Employee, period: Period, pay: Decimal) -> tuple[list, list
         encashed = leave_encashment(emp.annual_ctc / 12 * BASIC_SHARE, emp.unused_leave_days)
         earnings.append(("LEAVE", "Leave encashment", encashed))
         pay += encashed  # taxable, but not part of basic for provident fund
+    pay += taxable_extra  # bonuses and taxable reimbursements: no provident fund on them either
     pf = basic * PF_RATE
     tds = (pay - pf) * emp.tds_rate
     deductions = [("PF", "Provident fund", pf), ("PT", "Professional tax", PROFESSIONAL_TAX), ("TDS", "Income tax (TDS)", tds)]
     return earnings, deductions
 
 
-def build_payslip(emp: Employee, period: Period) -> Payslip:
+def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -> Payslip:
     if not emp.active_in(period):
         raise ValueError(f"{emp.id} is not employed in {period}")
+    extra = inputs.for_employee(emp) if inputs else NONE
     pay = monthly_pay(emp, period)
     office = OFFICES[emp.office]
     if office.india:
-        earnings, deductions = india_lines(emp, period, pay)
+        earnings, deductions = india_lines(emp, period, pay, extra.taxable)
     elif office.country == "GB":
-        earnings, deductions = uk.lines(emp, period, pay)
+        earnings, deductions = uk.lines(emp, period, pay, extra.taxable)
     elif office.country == "CA":
-        earnings, deductions = canada.lines(emp, period, pay, lambda p: monthly_pay(emp, p))
+        earnings, deductions = canada.lines(emp, period, pay, lambda p: monthly_pay(emp, p), extra.taxable)
     else:
         earnings = [("BASE", "Base salary", pay)]
-        deductions = [("TAX", "Income tax withheld", pay * emp.tds_rate)]
+        deductions = [("TAX", "Income tax withheld", (pay + extra.taxable) * emp.tds_rate)]
+    earnings += extra.earnings
+    deductions += extra.deductions
     # Lines keep full precision; Payslip rounds each total once (money.py).
     lines = tuple(PayLine(code, label, "earning", amount) for code, label, amount in earnings) + tuple(
         PayLine(code, label, "deduction", amount) for code, label, amount in deductions

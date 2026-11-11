@@ -1,0 +1,13 @@
+employee_id,type,code,amount,note
+E1001,REIMB,INTERNET,1180,November bill
+E1001,REIMB,PHONE,799,November bill
+E1003,BONUS,REFERRAL,25000,referral: Nisha Bhat (E1013)
+E1003,REIMB,BOOKS,2650,"Designing Data-Intensive Applications, 2nd ed. and O'Reilly annual"
+E1004,BONUS,SPOT,15000,Q4 platform migration
+E1006,REIMB,LEARNING,4200,AWS certification exam
+E1009,RECOVERY,ADVANCE,20000,"advance paid 2026-09-15, 4th of 5 instalments"
+E1010,REIMB,INTERNET,1499,November bill
+E2001,REIMB,HOMEWORKING,26,December
+E2002,REIMB,EYECARE,25,DSE eye test
+E3001,REIMB,INTERNET,89.99,November bill
+E3002,BONUS,SPOT,500,Q4 platform migration
