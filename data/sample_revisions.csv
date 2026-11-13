@@ -1,0 +1,4 @@
+employee_id,effective_from,previous_ctc,annual_ctc,paid_from,note
+E1004,2026-04-01,2875000,3125000,2026-04,annual review
+E1008,2026-10-01,2210750,2431800,2026-12,promotion to Senior Engineer (H2 cycle)
+E2002,2026-09-01,64250,68000,2026-11,market adjustment

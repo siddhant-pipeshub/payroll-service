@@ -2,6 +2,7 @@
 
 from decimal import Decimal
 
+from . import arrears
 from .countries import canada, uk
 from .inputs import NONE, Inputs
 from .models import Employee, PayLine, Payslip
@@ -18,7 +19,7 @@ PROFESSIONAL_TAX = Decimal("200")  # Karnataka, per month
 
 def monthly_pay(emp: Employee, period: Period) -> Decimal:
     """This month's share of the annual CTC, pro-rated in the joining and leaving months."""
-    pay = emp.annual_ctc / 12
+    pay = emp.ctc_paid_in(period) / 12
     if emp.join_date > period.first:
         pay = prorate_joiner(pay, emp.join_date, period)
     if emp.exit_date is not None and emp.exit_date < period.last:
@@ -26,17 +27,20 @@ def monthly_pay(emp: Employee, period: Period) -> Decimal:
     return pay
 
 
-def india_lines(emp: Employee, period: Period, pay: Decimal, taxable_extra: Decimal = Decimal(0)) -> tuple[list, list]:
+def india_lines(emp: Employee, period: Period, pay: Decimal, taxable_extra: Decimal = Decimal(0),
+                arrears_due: Decimal = Decimal(0)) -> tuple[list, list]:
+    """`arrears_due` is salary for earlier months (arrears.py): taxed, and its basic share pays provident fund."""
     basic = pay * BASIC_SHARE
     hra = basic * HRA_SHARE
     special = pay - basic - hra
     earnings = [("BASIC", "Basic", basic), ("HRA", "House rent allowance", hra), ("SPECIAL", "Special allowance", special)]
     if emp.exit_date is not None and period.first <= emp.exit_date <= period.last and emp.unused_leave_days:
-        encashed = leave_encashment(emp.annual_ctc / 12 * BASIC_SHARE, emp.unused_leave_days)
+        encashed = leave_encashment(emp.ctc_paid_in(period) / 12 * BASIC_SHARE, emp.unused_leave_days)
         earnings.append(("LEAVE", "Leave encashment", encashed))
         pay += encashed  # taxable, but not part of basic for provident fund
     pay += taxable_extra  # bonuses and taxable reimbursements: no provident fund on them either
-    pf = basic * PF_RATE
+    pay += arrears_due
+    pf = (basic + arrears_due * BASIC_SHARE) * PF_RATE
     tds = (pay - pf) * emp.tds_rate
     deductions = [("PF", "Provident fund", pf), ("PT", "Professional tax", PROFESSIONAL_TAX), ("TDS", "Income tax (TDS)", tds)]
     return earnings, deductions
@@ -46,17 +50,20 @@ def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -
     if not emp.active_in(period):
         raise ValueError(f"{emp.id} is not employed in {period}")
     extra = inputs.for_employee(emp) if inputs else NONE
+    owed = arrears.lines(emp, period, monthly_pay)
+    owed_total = sum((amount for _, _, amount in owed), Decimal(0))
     pay = monthly_pay(emp, period)
     office = OFFICES[emp.office]
     if office.india:
-        earnings, deductions = india_lines(emp, period, pay, extra.taxable)
+        earnings, deductions = india_lines(emp, period, pay, extra.taxable, owed_total)
     elif office.country == "GB":
-        earnings, deductions = uk.lines(emp, period, pay, extra.taxable)
+        earnings, deductions = uk.lines(emp, period, pay, extra.taxable + owed_total)
     elif office.country == "CA":
-        earnings, deductions = canada.lines(emp, period, pay, lambda p: monthly_pay(emp, p), extra.taxable)
+        earnings, deductions = canada.lines(emp, period, pay, lambda p: monthly_pay(emp, p), extra.taxable + owed_total)
     else:
         earnings = [("BASE", "Base salary", pay)]
-        deductions = [("TAX", "Income tax withheld", (pay + extra.taxable) * emp.tds_rate)]
+        deductions = [("TAX", "Income tax withheld", (pay + extra.taxable + owed_total) * emp.tds_rate)]
+    earnings += owed
     earnings += extra.earnings
     deductions += extra.deductions
     # Lines keep full precision; Payslip rounds each total once (money.py).
