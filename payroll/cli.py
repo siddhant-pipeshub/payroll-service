@@ -10,7 +10,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import employees, inputs, register
+from . import arrears, employees, inputs, register
 from .bankfile import bank_file
 from .offices import OFFICES
 from .payslip import build_payslip, render
@@ -38,13 +38,15 @@ def cmd_payslip(args, staff) -> None:
 
 def cmd_run(args, staff) -> None:
     month = month_inputs(args, staff)
-    slips = [build_payslip(e, args.period, month) for e in staff
-             if e.office == args.office and e.active_in(args.period)]
+    paid = [e for e in staff if e.office == args.office and arrears.in_payroll(e, args.period)]
+    slips = [build_payslip(e, args.period, month) for e in paid]
     print(register.render(slips))
+    for e in paid:
+        for message in month.for_employee(e).rejected:
+            print(f"note: {message}", file=sys.stderr)
     for e in staff:
-        if e.office == args.office and e.active_in(args.period):
-            for message in month.for_employee(e).rejected:
-                print(f"note: {message}", file=sys.stderr)
+        if e.office == args.office and arrears.joined_after_lock(e, args.period):
+            print(f"note: {e.id} joined on {e.join_date}, after the lock: paid with {args.period.next()}", file=sys.stderr)
     if args.bank_file:
         args.bank_file.parent.mkdir(parents=True, exist_ok=True)
         args.bank_file.write_text(bank_file(slips))
@@ -58,6 +60,7 @@ def cmd_check(args, staff) -> None:
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="payroll", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--employees", type=Path, default=employees.SAMPLE)
+    ap.add_argument("--revisions", type=Path, help="salary revisions (default for the sample: data/sample_revisions.csv)")
     ap.add_argument("--inputs", type=Path, help="the month's inputs (default: data/inputs/YYYY-MM.csv)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     one = sub.add_parser("payslip")
@@ -76,7 +79,7 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     args = parser().parse_args(argv)
     try:
-        staff = employees.load(args.employees)
+        staff = employees.load(args.employees, args.revisions)
     except employees.EmployeeDataError as e:
         print(e, file=sys.stderr)
         raise SystemExit(2)

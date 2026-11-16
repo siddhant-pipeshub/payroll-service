@@ -9,6 +9,17 @@ from .period import Period
 
 
 @dataclass(frozen=True)
+class Revision:
+    """A new annual CTC from `effective_from` (the 1st of a month), first paid in the payroll of `paid_from`.
+    The months in between are paid as arrears in `paid_from` (arrears.py)."""
+
+    effective_from: date
+    previous_ctc: Decimal
+    annual_ctc: Decimal
+    paid_from: Period
+
+
+@dataclass(frozen=True)
 class Employee:
     id: str
     name: str
@@ -18,9 +29,17 @@ class Employee:
     office: str = "BLR"
     tds_rate: Decimal = Decimal(0)  # income tax withheld, as a share of taxable pay (from the employee's declaration)
     unused_leave_days: int = 0  # earned leave left on the last day, paid out in the final settlement
+    revisions: tuple[Revision, ...] = ()  # oldest first; annual_ctc is the CTC after the latest one
 
     def active_in(self, period: Period) -> bool:
         return self.join_date <= period.last and (self.exit_date is None or self.exit_date >= period.first)
+
+    def ctc_paid_in(self, period: Period) -> Decimal:
+        """The annual CTC that the payroll of `period` pays: a revision counts from the month it is first paid."""
+        for r in self.revisions:
+            if period < r.paid_from:
+                return r.previous_ctc
+        return self.annual_ctc
 
 
 @dataclass(frozen=True)

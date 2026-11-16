@@ -1,14 +1,17 @@
 """Read employees from a CSV file (data/sample_employees.csv has the columns) and check them before a run."""
 
 import csv
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from .models import Employee
+from .models import Employee, Revision
 from .offices import OFFICES
+from .period import Period
 
 SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_employees.csv"
+SAMPLE_REVISIONS = SAMPLE.with_name("sample_revisions.csv")
 
 REQUIRED = ("id", "name", "office", "annual_ctc", "join_date", "exit_date", "tds_rate")
 
@@ -82,9 +85,44 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
     )
 
 
-def load(path: Path = SAMPLE) -> list[Employee]:
-    """All employees in the file. Raises EmployeeDataError listing every problem, so a run never starts on a
+def load_revisions(path: Path, staff: dict[str, Employee], problems: list[str]) -> dict[str, list[Revision]]:
+    """Salary revisions by employee, oldest first. The latest one must end at the employee file's CTC."""
+    out: dict[str, list[Revision]] = {}
+    with open(path, newline="") as f:
+        for line, row in enumerate(csv.DictReader(f), start=2):
+            where = f"{path.name} line {line} ({row.get('employee_id') or '?'})"
+            before = len(problems)
+            emp = staff.get(row.get("employee_id", ""))
+            if emp is None:
+                problems.append(f"{where}: unknown employee")
+            start = _date(row, "effective_from", problems, where)
+            if start is not None and start.day != 1:
+                problems.append(f"{where}: effective_from must be the 1st of a month")
+            old = _decimal(row, "previous_ctc", problems, where)
+            new = _decimal(row, "annual_ctc", problems, where)
+            try:
+                paid_from = Period.parse(row.get("paid_from", ""))
+            except ValueError:
+                problems.append(f"{where}: paid_from {row.get('paid_from')!r} is not a month (YYYY-MM)")
+                paid_from = None
+            if start and paid_from and paid_from < Period.of(start):
+                problems.append(f"{where}: paid_from {paid_from} is before the revision takes effect")
+            if len(problems) == before:
+                out.setdefault(emp.id, []).append(Revision(start, old, new, paid_from))
+    for emp_id, revisions in out.items():
+        revisions.sort(key=lambda r: r.effective_from)
+        if revisions[-1].annual_ctc != staff[emp_id].annual_ctc:
+            problems.append(f"{path.name}: {emp_id}'s latest revision ({revisions[-1].annual_ctc}) is not the CTC "
+                            f"in the employee file ({staff[emp_id].annual_ctc})")
+    return out
+
+
+def load(path: Path = SAMPLE, revisions: Path | None = None) -> list[Employee]:
+    """All employees in the file, with their salary revisions (`revisions`; for the sample employee file,
+    data/sample_revisions.csv). Raises EmployeeDataError listing every problem, so a run never starts on a
     file that is half right."""
+    if revisions is None and path == SAMPLE:
+        revisions = SAMPLE_REVISIONS
     problems: list[str] = []
     staff: list[Employee] = []
     seen: dict[str, int] = {}
@@ -103,6 +141,9 @@ def load(path: Path = SAMPLE) -> list[Employee]:
                 continue
             seen[emp.id] = line
             staff.append(emp)
+    if revisions is not None:
+        by_id = load_revisions(revisions, {e.id: e for e in staff}, problems)
+        staff = [replace(e, revisions=tuple(by_id.get(e.id, ()))) for e in staff]
     if problems:
         raise EmployeeDataError(path, problems)
     return staff
