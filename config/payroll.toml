@@ -26,3 +26,18 @@ country = "CA"
 state = "ON"
 currency = "CAD"
 debit_account = "RBC 00002-003 1047722"
+
+# General ledger accounts for the payroll journal (journal.py). The same chart of accounts in every entity.
+[accounts]
+salaries = "6100"
+bonuses = "6110"
+reimbursements = "6120"
+employer_contributions = "6150"
+employee_receivables = "1250"
+net_pay = "2300"
+provident_fund = "2310"
+professional_tax = "2320"
+income_tax = "2330"
+social_security = "2340"
+pension = "2350"
+gratuity = "2360"

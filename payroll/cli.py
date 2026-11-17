@@ -3,6 +3,7 @@
   payslip <employee-id> <YYYY-MM>                      one payslip
   run <YYYY-MM> [--office BLR] [--bank-file PATH]      the register for one office, and the bank transfer file
   (payslip and run read the month's inputs from data/inputs/YYYY-MM.csv, or --inputs PATH)
+  journal <YYYY-MM> [--office BLR] [--out PATH]        the month's ledger entry for Accounting
   check                                                check the employee file and say what is wrong
 """
 
@@ -10,7 +11,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import arrears, employees, inputs, register
+from . import arrears, employees, inputs, journal, register
 from .bankfile import bank_file
 from .offices import OFFICES
 from .payslip import build_payslip, render
@@ -52,6 +53,20 @@ def cmd_run(args, staff) -> None:
         args.bank_file.write_text(bank_file(slips))
 
 
+def office_slips(args, staff) -> list:
+    month = month_inputs(args, staff)
+    return [build_payslip(e, args.period, month) for e in staff
+            if e.office == args.office and arrears.in_payroll(e, args.period)]
+
+
+def cmd_journal(args, staff) -> None:
+    slips = office_slips(args, staff)
+    print(journal.render(slips, OFFICES[args.office].currency))
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(journal.export(slips, args.office, args.period))
+
+
 def cmd_check(args, staff) -> None:
     by_office = {code: sum(1 for e in staff if e.office == code) for code in sorted(OFFICES)}
     print(f"{args.employees}: {len(staff)} employees ok ({', '.join(f'{k} {v}' for k, v in by_office.items())})")
@@ -72,6 +87,11 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--office", default="BLR", choices=sorted(OFFICES))
     run.add_argument("--bank-file", type=Path)
     run.set_defaults(func=cmd_run)
+    entry = sub.add_parser("journal")
+    entry.add_argument("period", type=Period.parse)
+    entry.add_argument("--office", default="BLR", choices=sorted(OFFICES))
+    entry.add_argument("--out", type=Path)
+    entry.set_defaults(func=cmd_journal)
     sub.add_parser("check").set_defaults(func=cmd_check)
     return ap
 

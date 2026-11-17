@@ -8,6 +8,21 @@ from .period import Period
 
 
 @dataclass(frozen=True)
+class IndiaRates:
+    """Employer contributions in India (EPFO and gratuity). The employee's PF is in payslip.py."""
+
+    pf_rate: D  # the employer matches the employee's 12%, split between EPS and EPF
+    eps_rate: D  # pension scheme, on PF wages up to the ceiling
+    pf_wage_ceiling: D
+    edli_rate: D  # deposit-linked insurance, on PF wages up to the ceiling
+    pf_admin_rate: D  # EPFO administration charges, on all PF wages
+    gratuity_rate: D  # provision: 15/26 days of basic per year of service
+
+
+INDIA = IndiaRates(D("0.12"), D("0.0833"), D("15000"), D("0.005"), D("0.005"), D("0.0481"))
+
+
+@dataclass(frozen=True)
 class UkRates:
     """UK employee and employer National Insurance (Class 1) and workplace pension, monthly figures."""
 

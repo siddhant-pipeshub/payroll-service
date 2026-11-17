@@ -73,7 +73,7 @@ def lines(emp: Employee, period: Period, pay: Decimal, pay_for: Callable[[Period
     return earnings, deductions
 
 
-def employer_lines(emp: Employee, period: Period, pay: Decimal, pay_for: Callable[[Period], Decimal]) -> list:
-    c = month(pay, year_to_date(emp, period, pay_for), period)
+def employer_lines(emp: Employee, period: Period, earned: Decimal, pay_for: Callable[[Period], Decimal]) -> list:
+    c = month(earned, year_to_date(emp, period, pay_for), period)
     return [("ER_CPP", "Employer CPP and CPP2", c.cpp + c.cpp2),
             ("ER_EI", "Employer EI", c.ei * canada(period).ei_employer_multiple)]

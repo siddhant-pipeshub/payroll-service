@@ -46,7 +46,7 @@ class Employee:
 class PayLine:
     code: str
     label: str
-    kind: str  # "earning" or "deduction"
+    kind: str  # "earning" or "deduction" ("employer" for Payslip.employer)
     amount: Decimal  # full precision
 
     @property
@@ -60,6 +60,7 @@ class Payslip:
     employee: Employee
     period: Period
     lines: tuple[PayLine, ...]
+    employer: tuple[PayLine, ...] = ()  # employer contributions (kind "employer"): a cost, not on the payslip totals
 
     @property
     def currency(self) -> str:

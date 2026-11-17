@@ -1,0 +1,23 @@
+"""India: employer contributions. The salary structure and the employee's deductions are in payslip.py."""
+
+from decimal import Decimal
+
+from ..rates import INDIA
+
+
+def pf_wages(employee_pf: Decimal) -> Decimal:
+    """The wages PF was paid on this month (basic, including the basic share of any arrears)."""
+    return employee_pf / INDIA.pf_rate
+
+
+def employer_lines(employee_pf: Decimal) -> list[tuple[str, str, Decimal]]:
+    wages = pf_wages(employee_pf)
+    capped = min(wages, INDIA.pf_wage_ceiling)
+    eps = capped * INDIA.eps_rate
+    return [
+        ("ER_EPS", "Employer pension scheme (EPS)", eps),
+        ("ER_EPF", "Employer provident fund (EPF)", wages * INDIA.pf_rate - eps),
+        ("ER_EDLI", "EDLI", capped * INDIA.edli_rate),
+        ("ER_PF_ADMIN", "PF admin charges", wages * INDIA.pf_admin_rate),
+        ("ER_GRATUITY", "Gratuity provision", wages * INDIA.gratuity_rate),
+    ]
