@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from . import arrears
-from .countries import canada, uk
+from .countries import canada, india, uk
 from .inputs import NONE, Inputs
 from .models import Employee, PayLine, Payslip
 from .money import fmt
@@ -53,16 +53,22 @@ def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -
     owed = arrears.lines(emp, period, monthly_pay)
     owed_total = sum((amount for _, _, amount in owed), Decimal(0))
     pay = monthly_pay(emp, period)
+    taxable_extra = extra.taxable + owed_total
     office = OFFICES[emp.office]
     if office.india:
         earnings, deductions = india_lines(emp, period, pay, extra.taxable, owed_total)
+        employer = india.employer_lines(next(amount for code, _, amount in deductions if code == "PF"))
     elif office.country == "GB":
-        earnings, deductions = uk.lines(emp, period, pay, extra.taxable + owed_total)
+        earnings, deductions = uk.lines(emp, period, pay, taxable_extra)
+        employer = uk.employer_lines(emp, period, pay + taxable_extra)
     elif office.country == "CA":
-        earnings, deductions = canada.lines(emp, period, pay, lambda p: monthly_pay(emp, p), extra.taxable + owed_total)
+        pay_for = lambda p: monthly_pay(emp, p)  # noqa: E731
+        earnings, deductions = canada.lines(emp, period, pay, pay_for, taxable_extra)
+        employer = canada.employer_lines(emp, period, pay + taxable_extra, pay_for)
     else:
         earnings = [("BASE", "Base salary", pay)]
-        deductions = [("TAX", "Income tax withheld", (pay + extra.taxable + owed_total) * emp.tds_rate)]
+        deductions = [("TAX", "Income tax withheld", (pay + taxable_extra) * emp.tds_rate)]
+        employer = []
     earnings += owed
     earnings += extra.earnings
     deductions += extra.deductions
@@ -70,7 +76,7 @@ def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -
     lines = tuple(PayLine(code, label, "earning", amount) for code, label, amount in earnings) + tuple(
         PayLine(code, label, "deduction", amount) for code, label, amount in deductions
     )
-    return Payslip(emp, period, lines)
+    return Payslip(emp, period, lines, tuple(PayLine(code, label, "employer", amount) for code, label, amount in employer))
 
 
 def render(slip: Payslip) -> str:

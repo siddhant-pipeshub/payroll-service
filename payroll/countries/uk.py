@@ -42,7 +42,7 @@ def lines(emp: Employee, period: Period, pay: Decimal, taxable_extra: Decimal = 
     return earnings, deductions
 
 
-def employer_lines(emp: Employee, period: Period, pay: Decimal) -> list:
+def employer_lines(emp: Employee, period: Period, earned: Decimal) -> list:
     r = uk(period)
-    return [("ER_NI", "Employer National Insurance", _band(pay, r.ni_secondary_threshold) * r.ni_employer_rate),
-            ("ER_PENSION", "Employer pension", qualifying_earnings(pay, period) * r.pension_employer_rate)]
+    return [("ER_NI", "Employer National Insurance", _band(earned, r.ni_secondary_threshold) * r.ni_employer_rate),
+            ("ER_PENSION", "Employer pension", qualifying_earnings(earned, period) * r.pension_employer_rate)]
