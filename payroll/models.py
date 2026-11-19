@@ -30,6 +30,7 @@ class Employee:
     tds_rate: Decimal = Decimal(0)  # income tax withheld, as a share of taxable pay (from the employee's declaration)
     unused_leave_days: int = 0  # earned leave left on the last day, paid out in the final settlement
     revisions: tuple[Revision, ...] = ()  # oldest first; annual_ctc is the CTC after the latest one
+    uan: str = ""  # EPFO universal account number (India); new joiners may not have one yet
 
     def active_in(self, period: Period) -> bool:
         return self.join_date <= period.last and (self.exit_date is None or self.exit_date >= period.first)

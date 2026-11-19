@@ -68,6 +68,11 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
     tds = _decimal(row, "tds_rate", problems, where, default="0")
     if tds is not None and not 0 <= tds < 1:
         problems.append(f"{where}: tds_rate {tds} must be a share between 0 and 1 (0.12 for 12%)")
+    uan = (row.get("uan") or "").strip()
+    if uan and not (uan.isdigit() and len(uan) == 12):
+        problems.append(f"{where}: uan {uan!r} must be 12 digits")
+    if uan and office in OFFICES and not OFFICES[office].india:
+        problems.append(f"{where}: uan is for India; {office} has no provident fund")
     leave_text = (row.get("unused_leave_days") or "").strip() or "0"
     if not leave_text.isdigit():
         problems.append(f"{where}: unused_leave_days {leave_text!r} must be a whole number of days")
@@ -82,6 +87,7 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
         office=office,
         tds_rate=tds,
         unused_leave_days=int(leave_text),
+        uan=uan,
     )
 
 
