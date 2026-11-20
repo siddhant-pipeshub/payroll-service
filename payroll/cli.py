@@ -4,6 +4,7 @@
   run <YYYY-MM> [--office BLR] [--bank-file PATH]      the register for one office, and the bank transfer file
   (payslip and run read the month's inputs from data/inputs/YYYY-MM.csv, or --inputs PATH)
   journal <YYYY-MM> [--office BLR] [--out PATH]        the month's ledger entry for Accounting
+  ecr <YYYY-MM> [--out PATH]                           the EPFO provident fund return (Bengaluru)
   check                                                check the employee file and say what is wrong
 """
 
@@ -11,7 +12,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import arrears, employees, inputs, journal, register
+from . import arrears, ecr, employees, inputs, journal, register
 from .bankfile import bank_file
 from .offices import OFFICES
 from .payslip import build_payslip, render
@@ -67,6 +68,20 @@ def cmd_journal(args, staff) -> None:
         args.out.write_text(journal.export(slips, args.office, args.period))
 
 
+def cmd_ecr(args, staff) -> None:
+    args.office = next(code for code, o in OFFICES.items() if o.india)
+    slips = office_slips(args, staff)
+    text, warnings = ecr.build(slips)
+    for w in warnings:
+        print(f"note: {w}", file=sys.stderr)
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(text)
+    else:
+        print(text, end="")
+    print("challan: " + ", ".join(f"{k} ₹{v:,}" for k, v in ecr.totals(slips).items()), file=sys.stderr)
+
+
 def cmd_check(args, staff) -> None:
     by_office = {code: sum(1 for e in staff if e.office == code) for code in sorted(OFFICES)}
     print(f"{args.employees}: {len(staff)} employees ok ({', '.join(f'{k} {v}' for k, v in by_office.items())})")
@@ -92,6 +107,10 @@ def parser() -> argparse.ArgumentParser:
     entry.add_argument("--office", default="BLR", choices=sorted(OFFICES))
     entry.add_argument("--out", type=Path)
     entry.set_defaults(func=cmd_journal)
+    pf = sub.add_parser("ecr")
+    pf.add_argument("period", type=Period.parse)
+    pf.add_argument("--out", type=Path)
+    pf.set_defaults(func=cmd_ecr)
     sub.add_parser("check").set_defaults(func=cmd_check)
     return ap
 
