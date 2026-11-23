@@ -58,6 +58,10 @@ def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -
     if office.india:
         earnings, deductions = india_lines(emp, period, pay, extra.taxable, owed_total)
         employer = india.employer_lines(next(amount for code, _, amount in deductions if code == "PF"))
+        lwf = india.labour_welfare(office.state, period)
+        if lwf:
+            deductions.append(("LWF", "Labour welfare fund", lwf[0]))
+            employer.append(("ER_LWF", "Employer labour welfare fund", lwf[1]))
     elif office.country == "GB":
         earnings, deductions = uk.lines(emp, period, pay, taxable_extra)
         employer = uk.employer_lines(emp, period, pay + taxable_extra)

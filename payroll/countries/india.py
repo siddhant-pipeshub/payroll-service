@@ -2,7 +2,8 @@
 
 from decimal import Decimal
 
-from ..rates import INDIA
+from ..period import Period
+from ..rates import INDIA, LABOUR_WELFARE
 
 
 def pf_wages(employee_pf: Decimal) -> Decimal:
@@ -21,3 +22,11 @@ def employer_lines(employee_pf: Decimal) -> list[tuple[str, str, Decimal]]:
         ("ER_PF_ADMIN", "PF admin charges", wages * INDIA.pf_admin_rate),
         ("ER_GRATUITY", "Gratuity provision", wages * INDIA.gratuity_rate),
     ]
+
+
+def labour_welfare(state: str, period: Period) -> tuple[Decimal, Decimal] | None:
+    """(employee, employer) labour welfare fund contributions due this month in the state, if any."""
+    lwf = LABOUR_WELFARE.get(state)
+    if lwf is None or period.month not in lwf.months:
+        return None
+    return lwf.employee, lwf.employer
