@@ -24,6 +24,7 @@ LIABILITIES = {
     "PF": "provident_fund", "ER_EPS": "provident_fund", "ER_EPF": "provident_fund", "ER_EDLI": "provident_fund",
     "ER_PF_ADMIN": "provident_fund",
     "PT": "professional_tax",
+    "LWF": "labour_welfare", "ER_LWF": "labour_welfare",
     "TDS": "income_tax", "TAX": "income_tax",
     "NI": "social_security", "ER_NI": "social_security",
     "CPP": "social_security", "CPP2": "social_security", "EI": "social_security",

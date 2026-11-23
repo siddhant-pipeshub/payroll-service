@@ -23,6 +23,19 @@ INDIA = IndiaRates(D("0.12"), D("0.0833"), D("15000"), D("0.005"), D("0.005"), D
 
 
 @dataclass(frozen=True)
+class LabourWelfare:
+    """A state labour welfare fund: a fixed yearly (or half-yearly) contribution, deducted in set months."""
+
+    employee: D
+    employer: D
+    months: tuple[int, ...]
+
+
+# By state. Karnataka: once a year, with December salaries, due to the board by 15 January.
+LABOUR_WELFARE = {"KA": LabourWelfare(D("50"), D("100"), (12,))}
+
+
+@dataclass(frozen=True)
 class UkRates:
     """UK employee and employer National Insurance (Class 1) and workplace pension, monthly figures."""
 
