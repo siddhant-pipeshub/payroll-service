@@ -5,14 +5,16 @@
   (payslip and run read the month's inputs from data/inputs/YYYY-MM.csv, or --inputs PATH)
   journal <YYYY-MM> [--office BLR] [--out PATH]        the month's ledger entry for Accounting
   ecr <YYYY-MM> [--out PATH]                           the EPFO provident fund return (Bengaluru)
+  variance <YYYY-MM> [--office BLR] [--threshold 5]    what changed since last month, before the lock
   check                                                check the employee file and say what is wrong
 """
 
 import argparse
 import sys
+from decimal import Decimal
 from pathlib import Path
 
-from . import arrears, ecr, employees, inputs, journal, register
+from . import arrears, ecr, employees, inputs, journal, register, variance
 from .bankfile import bank_file
 from .offices import OFFICES
 from .payslip import build_payslip, render
@@ -54,10 +56,21 @@ def cmd_run(args, staff) -> None:
         args.bank_file.write_text(bank_file(slips))
 
 
-def office_slips(args, staff) -> list:
-    month = month_inputs(args, staff)
-    return [build_payslip(e, args.period, month) for e in staff
-            if e.office == args.office and arrears.in_payroll(e, args.period)]
+def office_slips(args, staff, period: Period | None = None) -> list:
+    period = period or args.period
+    try:
+        month = inputs.load(inputs.path_for(period) if period != args.period or not args.inputs else args.inputs,
+                            period, staff)
+    except inputs.InputsError as e:
+        print(e, file=sys.stderr)
+        raise SystemExit(2)
+    return [build_payslip(e, period, month) for e in staff if e.office == args.office and arrears.in_payroll(e, period)]
+
+
+def cmd_variance(args, staff) -> None:
+    previous = office_slips(args, staff, args.period.previous())
+    current = office_slips(args, staff)
+    print(variance.render(previous, current, OFFICES[args.office].currency, args.threshold))
 
 
 def cmd_journal(args, staff) -> None:
@@ -111,6 +124,11 @@ def parser() -> argparse.ArgumentParser:
     pf.add_argument("period", type=Period.parse)
     pf.add_argument("--out", type=Path)
     pf.set_defaults(func=cmd_ecr)
+    var = sub.add_parser("variance")
+    var.add_argument("period", type=Period.parse)
+    var.add_argument("--office", default="BLR", choices=sorted(OFFICES))
+    var.add_argument("--threshold", type=Decimal, default=Decimal(5), help="percent change in net pay to flag")
+    var.set_defaults(func=cmd_variance)
     sub.add_parser("check").set_defaults(func=cmd_check)
     return ap
 
