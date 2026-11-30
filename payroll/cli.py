@@ -6,6 +6,7 @@
   journal <YYYY-MM> [--office BLR] [--out PATH]        the month's ledger entry for Accounting
   ecr <YYYY-MM> [--out PATH]                           the EPFO provident fund return (Bengaluru)
   variance <YYYY-MM> [--office BLR] [--threshold 5]    what changed since last month, before the lock
+  export <YYYY-MM> --out DIR [--office BLR] [--format json|html]   payslips for the employee portal
   check                                                check the employee file and say what is wrong
 """
 
@@ -14,7 +15,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from . import arrears, ecr, employees, inputs, journal, register, variance
+from . import arrears, ecr, employees, export, inputs, journal, register, variance
 from .bankfile import bank_file
 from .offices import OFFICES
 from .payslip import build_payslip, render
@@ -95,6 +96,11 @@ def cmd_ecr(args, staff) -> None:
     print("challan: " + ", ".join(f"{k} ₹{v:,}" for k, v in ecr.totals(slips).items()), file=sys.stderr)
 
 
+def cmd_export(args, staff) -> None:
+    written = export.write_all(office_slips(args, staff), args.out, args.format)
+    print(f"{len(written)} payslips written to {args.out}")
+
+
 def cmd_check(args, staff) -> None:
     by_office = {code: sum(1 for e in staff if e.office == code) for code in sorted(OFFICES)}
     print(f"{args.employees}: {len(staff)} employees ok ({', '.join(f'{k} {v}' for k, v in by_office.items())})")
@@ -129,6 +135,12 @@ def parser() -> argparse.ArgumentParser:
     var.add_argument("--office", default="BLR", choices=sorted(OFFICES))
     var.add_argument("--threshold", type=Decimal, default=Decimal(5), help="percent change in net pay to flag")
     var.set_defaults(func=cmd_variance)
+    exp = sub.add_parser("export")
+    exp.add_argument("period", type=Period.parse)
+    exp.add_argument("--office", default="BLR", choices=sorted(OFFICES))
+    exp.add_argument("--format", default="json", choices=sorted(export.WRITERS))
+    exp.add_argument("--out", type=Path, required=True)
+    exp.set_defaults(func=cmd_export)
     sub.add_parser("check").set_defaults(func=cmd_check)
     return ap
 
