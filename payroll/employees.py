@@ -1,6 +1,7 @@
 """Read employees from a CSV file (data/sample_employees.csv has the columns) and check them before a run."""
 
 import csv
+import re
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal, InvalidOperation
@@ -14,6 +15,13 @@ SAMPLE = Path(__file__).resolve().parent.parent / "data" / "sample_employees.csv
 SAMPLE_REVISIONS = SAMPLE.with_name("sample_revisions.csv")
 
 REQUIRED = ("id", "name", "office", "annual_ctc", "join_date", "exit_date", "tds_rate")
+
+# Bank details by country: (bank code, account number). Empty is allowed (not paid until they are filled in).
+BANK_FORMATS = {
+    "IN": (re.compile(r"[A-Z]{4}0[A-Z0-9]{6}"), re.compile(r"\d{9,18}")),  # IFSC
+    "GB": (re.compile(r"\d{2}-\d{2}-\d{2}"), re.compile(r"\d{8}")),  # sort code
+    "CA": (re.compile(r"\d{3}-\d{5}"), re.compile(r"\d{7,12}")),  # institution-transit
+}
 
 
 class EmployeeDataError(ValueError):
@@ -73,6 +81,13 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
         problems.append(f"{where}: uan {uan!r} must be 12 digits")
     if uan and office in OFFICES and not OFFICES[office].india:
         problems.append(f"{where}: uan is for India; {office} has no provident fund")
+    bank_code, account = (row.get("bank_code") or "").strip(), (row.get("bank_account") or "").strip()
+    formats = BANK_FORMATS.get(OFFICES[office].country) if office in OFFICES else None
+    if (bank_code or account) and formats:
+        if not formats[0].fullmatch(bank_code):
+            problems.append(f"{where}: bank_code {bank_code!r} is not a valid {OFFICES[office].country} bank code")
+        if not formats[1].fullmatch(account):
+            problems.append(f"{where}: bank_account {account!r} is not a valid account number")
     leave_text = (row.get("unused_leave_days") or "").strip() or "0"
     if not leave_text.isdigit():
         problems.append(f"{where}: unused_leave_days {leave_text!r} must be a whole number of days")
@@ -88,6 +103,8 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
         tds_rate=tds,
         unused_leave_days=int(leave_text),
         uan=uan,
+        bank_code=bank_code,
+        bank_account=account,
     )
 
 
