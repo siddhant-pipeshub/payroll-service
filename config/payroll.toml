@@ -27,6 +27,12 @@ state = "ON"
 currency = "CAD"
 debit_account = "RBC 00002-003 1047722"
 
+[offices.SIN]
+city = "Singapore"
+country = "SG"
+currency = "SGD"
+debit_account = "DBS 072-904561-3"
+
 # General ledger accounts for the payroll journal (journal.py). The same chart of accounts in every entity.
 [accounts]
 salaries = "6100"

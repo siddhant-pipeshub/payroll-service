@@ -29,6 +29,7 @@ LIABILITIES = {
     "NI": "social_security", "ER_NI": "social_security",
     "CPP": "social_security", "CPP2": "social_security", "EI": "social_security",
     "ER_CPP": "social_security", "ER_EI": "social_security",
+    "CPF": "social_security", "ER_CPF": "social_security", "ER_SDL": "social_security",
     "PENSION": "pension", "ER_PENSION": "pension",
     "ER_GRATUITY": "gratuity",
     "REC_": "employee_receivables",

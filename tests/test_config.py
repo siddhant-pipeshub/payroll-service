@@ -6,7 +6,7 @@ from payroll.offices import OFFICES
 
 def test_offices_come_from_the_config():
     assert {code: (o.city, o.currency) for code, o in OFFICES.items()} == {
-        "BLR": ("Bengaluru", "INR"), "LON": ("London", "GBP"), "YYZ": ("Toronto", "CAD")}
+        "BLR": ("Bengaluru", "INR"), "LON": ("London", "GBP"), "YYZ": ("Toronto", "CAD"), "SIN": ("Singapore", "SGD")}
     assert OFFICES["BLR"].india and not OFFICES["LON"].india
 
 

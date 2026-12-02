@@ -112,3 +112,42 @@ def canada(period: Period) -> CanadaRates:
         return CANADA[period.year]
     except KeyError:
         raise LookupError(f"no Canadian CPP/EI rates for {period.year} in rates.py") from None
+
+
+@dataclass(frozen=True)
+class CpfBand:
+    """CPF rates for one age band, for monthly wages above S$750."""
+
+    above_age: int  # applies from the month after this birthday
+    employer: D
+    employee: D
+
+
+@dataclass(frozen=True)
+class SingaporeRates:
+    ordinary_wage_ceiling: D  # monthly: CPF is due on ordinary wages up to here
+    bands: tuple[CpfBand, ...]  # youngest first
+    sdl_rate: D  # skills development levy (employer), on all wages, also for foreigners
+    sdl_min: D
+    sdl_max: D
+
+    def band(self, age: int) -> CpfBand:
+        return [b for b in self.bands if age >= b.above_age][-1]
+
+
+# Keyed by calendar year. 2026: the ordinary wage ceiling goes to S$8,000 and the 55-65 rates go up.
+SINGAPORE = {
+    2026: SingaporeRates(
+        D("8000"),
+        (CpfBand(0, D("0.17"), D("0.20")), CpfBand(55, D("0.16"), D("0.18")), CpfBand(60, D("0.125"), D("0.125")),
+         CpfBand(65, D("0.09"), D("0.075")), CpfBand(70, D("0.075"), D("0.05"))),
+        D("0.0025"), D("2"), D("11.25"),
+    ),
+}
+
+
+def singapore(period: Period) -> SingaporeRates:
+    try:
+        return SINGAPORE[period.year]
+    except KeyError:
+        raise LookupError(f"no Singapore CPF rates for {period.year} in rates.py") from None

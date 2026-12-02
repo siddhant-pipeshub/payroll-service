@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from . import arrears
-from .countries import canada, india, uk
+from .countries import canada, india, singapore, uk
 from .inputs import NONE, Inputs
 from .models import Employee, PayLine, Payslip
 from .money import fmt
@@ -69,6 +69,9 @@ def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -
         pay_for = lambda p: monthly_pay(emp, p)  # noqa: E731
         earnings, deductions = canada.lines(emp, period, pay, pay_for, taxable_extra)
         employer = canada.employer_lines(emp, period, pay + taxable_extra, pay_for)
+    elif office.country == "SG":
+        earnings, deductions = singapore.lines(emp, period, pay, taxable_extra)
+        employer = singapore.employer_lines(emp, period, pay + taxable_extra)
     else:
         earnings = [("BASE", "Base salary", pay)]
         deductions = [("TAX", "Income tax withheld", (pay + taxable_extra) * emp.tds_rate)]

@@ -4,6 +4,7 @@ bankfile.py is what Accounting checks the payment's total against.
 - BLR, HDFC Bank bulk upload: NEFT within India (RTGS from ₹2,00,000).
 - LON, Barclays: Bacs bureau CSV (Bacs takes names and references of up to 18 characters, upper case).
 - YYZ, RBC: EFT CSV for direct deposits.
+- SIN, DBS: GIRO payroll (IDEAL bulk upload).
 
 Employees with no bank details are not in the file; `build` returns them so Treasury can pay them by hand.
 """
@@ -57,7 +58,17 @@ def rbc_eft(slips: list[Payslip], office: str) -> str:
     return out.getvalue()
 
 
-FORMATS = {"IN": hdfc, "GB": bacs, "CA": rbc_eft}
+def dbs_giro(slips: list[Payslip], office: str) -> str:
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\n")
+    w.writerow(["PAYMENT_TYPE", "VALUE_DATE", "BANK_CODE", "ACCOUNT", "NAME", "AMOUNT", "PURPOSE", "REFERENCE"])
+    for s in slips:
+        w.writerow(["SAL", s.period.pay_date.strftime("%Y%m%d"), s.employee.bank_code, s.employee.bank_account,
+                    s.employee.name[:35].upper(), f"{s.net_pay:.2f}", "SALA", f"SAL{s.period.year}{s.period.month:02d}"])
+    return out.getvalue()
+
+
+FORMATS = {"IN": hdfc, "GB": bacs, "CA": rbc_eft, "SG": dbs_giro}
 
 
 def build(slips: list[Payslip], office: str) -> tuple[str, list[Payslip]]:
