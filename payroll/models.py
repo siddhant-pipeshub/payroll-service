@@ -31,6 +31,8 @@ class Employee:
     unused_leave_days: int = 0  # earned leave left on the last day, paid out in the final settlement
     revisions: tuple[Revision, ...] = ()  # oldest first; annual_ctc is the CTC after the latest one
     uan: str = ""  # EPFO universal account number (India); new joiners may not have one yet
+    bank_code: str = ""  # IFSC (India), sort code (UK) or institution-transit (Canada)
+    bank_account: str = ""
 
     def active_in(self, period: Period) -> bool:
         return self.join_date <= period.last and (self.exit_date is None or self.exit_date >= period.first)

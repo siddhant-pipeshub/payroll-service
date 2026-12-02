@@ -1,7 +1,9 @@
 """python -m payroll <command> ...
 
   payslip <employee-id> <YYYY-MM>                      one payslip
-  run <YYYY-MM> [--office BLR] [--bank-file PATH]      the register for one office, and the bank transfer file
+  run <YYYY-MM> [--office BLR] [--bank-file PATH] [--payment-file PATH]
+                                                       the register for one office, the bank transfer summary
+                                                       and the payment file in the bank's format
   (payslip and run read the month's inputs from data/inputs/YYYY-MM.csv, or --inputs PATH)
   journal <YYYY-MM> [--office BLR] [--out PATH]        the month's ledger entry for Accounting
   ecr <YYYY-MM> [--out PATH]                           the EPFO provident fund return (Bengaluru)
@@ -15,7 +17,7 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
-from . import arrears, ecr, employees, export, inputs, journal, register, variance
+from . import arrears, ecr, employees, export, inputs, journal, payments, register, variance
 from .bankfile import bank_file
 from .offices import OFFICES
 from .payslip import build_payslip, render
@@ -55,6 +57,13 @@ def cmd_run(args, staff) -> None:
     if args.bank_file:
         args.bank_file.parent.mkdir(parents=True, exist_ok=True)
         args.bank_file.write_text(bank_file(slips))
+    if args.payment_file:
+        text, missing = payments.build(slips, args.office)
+        args.payment_file.parent.mkdir(parents=True, exist_ok=True)
+        args.payment_file.write_text(text)
+        for s in missing:
+            print(f"note: {s.employee.id} {s.employee.name} has no bank details: pay {s.net_pay:.2f} by hand",
+                  file=sys.stderr)
 
 
 def office_slips(args, staff, period: Period | None = None) -> list:
@@ -120,6 +129,7 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("period", type=Period.parse)
     run.add_argument("--office", default="BLR", choices=sorted(OFFICES))
     run.add_argument("--bank-file", type=Path)
+    run.add_argument("--payment-file", type=Path)
     run.set_defaults(func=cmd_run)
     entry = sub.add_parser("journal")
     entry.add_argument("period", type=Period.parse)
