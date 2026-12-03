@@ -33,6 +33,8 @@ class Employee:
     uan: str = ""  # EPFO universal account number (India); new joiners may not have one yet
     bank_code: str = ""  # IFSC (India), sort code (UK) or institution-transit (Canada)
     bank_account: str = ""
+    date_of_birth: date | None = None  # needed where contributions depend on age (CPF in Singapore)
+    residency: str = ""  # Singapore: "citizen", "pr" or "foreigner" (no CPF)
 
     def active_in(self, period: Period) -> bool:
         return self.join_date <= period.last and (self.exit_date is None or self.exit_date >= period.first)

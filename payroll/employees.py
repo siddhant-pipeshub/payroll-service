@@ -21,7 +21,9 @@ BANK_FORMATS = {
     "IN": (re.compile(r"[A-Z]{4}0[A-Z0-9]{6}"), re.compile(r"\d{9,18}")),  # IFSC
     "GB": (re.compile(r"\d{2}-\d{2}-\d{2}"), re.compile(r"\d{8}")),  # sort code
     "CA": (re.compile(r"\d{3}-\d{5}"), re.compile(r"\d{7,12}")),  # institution-transit
+    "SG": (re.compile(r"\d{4}"), re.compile(r"\d{9,12}")),  # bank code
 }
+RESIDENCIES = {"citizen", "pr", "foreigner"}
 
 
 class EmployeeDataError(ValueError):
@@ -88,6 +90,13 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
             problems.append(f"{where}: bank_code {bank_code!r} is not a valid {OFFICES[office].country} bank code")
         if not formats[1].fullmatch(account):
             problems.append(f"{where}: bank_account {account!r} is not a valid account number")
+    born = _date(row, "date_of_birth", problems, where)
+    residency = (row.get("residency") or "").strip().lower()
+    if office in OFFICES and OFFICES[office].country == "SG":
+        if residency not in RESIDENCIES:
+            problems.append(f"{where}: residency must be one of {', '.join(sorted(RESIDENCIES))} in {office}")
+        elif residency != "foreigner" and born is None:
+            problems.append(f"{where}: date_of_birth is needed for CPF")
     leave_text = (row.get("unused_leave_days") or "").strip() or "0"
     if not leave_text.isdigit():
         problems.append(f"{where}: unused_leave_days {leave_text!r} must be a whole number of days")
@@ -105,6 +114,8 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
         uan=uan,
         bank_code=bank_code,
         bank_account=account,
+        date_of_birth=born,
+        residency=residency,
     )
 
 
