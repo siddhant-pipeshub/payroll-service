@@ -23,7 +23,10 @@ BANK_FORMATS = {
     "CA": (re.compile(r"\d{3}-\d{5}"), re.compile(r"\d{7,12}")),  # institution-transit
     "SG": (re.compile(r"\d{4}"), re.compile(r"\d{9,12}")),  # bank code
 }
-RESIDENCIES = {"citizen", "pr", "foreigner"}
+# Singapore: a permanent resident's year sets the CPF rates. pr3 is the third year onwards (full rates); pr1 and
+# pr2 pay graduated rates, which are not supported yet. A bare "pr" is rejected: it doesn't say which.
+RESIDENCIES = {"citizen", "pr1", "pr2", "pr3", "foreigner"}
+ID = re.compile(r"[A-Za-z0-9_-]+")  # ids name exported files, so nothing that reads as a path
 
 
 class EmployeeDataError(ValueError):
@@ -63,6 +66,8 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
     emp_id = (row.get("id") or "").strip()
     if not emp_id:
         problems.append(f"{where}: id is empty")
+    elif not ID.fullmatch(emp_id):
+        problems.append(f"{where}: id {emp_id!r} may only have letters, digits, - and _")
     office = (row.get("office") or "").strip()
     if office not in OFFICES:
         problems.append(f"{where}: unknown office {office!r} (one of {', '.join(sorted(OFFICES))})")
@@ -95,6 +100,8 @@ def parse_row(row: dict, where: str, problems: list[str]) -> Employee | None:
     if office in OFFICES and OFFICES[office].country == "SG":
         if residency not in RESIDENCIES:
             problems.append(f"{where}: residency must be one of {', '.join(sorted(RESIDENCIES))} in {office}")
+        elif residency in ("pr1", "pr2"):
+            problems.append(f"{where}: graduated CPF rates for first- and second-year PRs are not supported yet")
         elif residency != "foreigner" and born is None:
             problems.append(f"{where}: date_of_birth is needed for CPF")
     leave_text = (row.get("unused_leave_days") or "").strip() or "0"
@@ -145,6 +152,16 @@ def load_revisions(path: Path, staff: dict[str, Employee], problems: list[str]) 
                 out.setdefault(emp.id, []).append(Revision(start, old, new, paid_from))
     for emp_id, revisions in out.items():
         revisions.sort(key=lambda r: r.effective_from)
+        # Employee.ctc_paid_in relies on this order: a later revision is never paid before an earlier one.
+        for earlier, later in zip(revisions, revisions[1:]):
+            if later.paid_from < earlier.paid_from:
+                problems.append(f"{path.name}: {emp_id}'s revision from {later.effective_from} is paid from "
+                                f"{later.paid_from}, before the one from {earlier.effective_from} ({earlier.paid_from})")
+        left = staff[emp_id].exit_date
+        for r in revisions:
+            if left and r.paid_from > Period.of(left):
+                problems.append(f"{path.name}: {emp_id}'s revision from {r.effective_from} is paid from {r.paid_from}, "
+                                f"after the leaving month: pay it with the final settlement at the latest")
         if revisions[-1].annual_ctc != staff[emp_id].annual_ctc:
             problems.append(f"{path.name}: {emp_id}'s latest revision ({revisions[-1].annual_ctc}) is not the CTC "
                             f"in the employee file ({staff[emp_id].annual_ctc})")

@@ -19,7 +19,7 @@ from ..period import Period
 from ..rates import singapore
 
 ZERO = Decimal(0)
-CPF_RESIDENCIES = {"citizen", "pr"}  # shortcut: PRs in their first two years pay graduated rates; not supported, all PRs pay full rates.
+CPF_RESIDENCIES = {"citizen", "pr3"}  # pr3: third year onwards; first- and second-year PRs are rejected on loading
 
 
 def age_for(born: date, period: Period) -> int:
@@ -57,8 +57,7 @@ def sdl(wages: Decimal, period: Period) -> Decimal:
 
 
 def lines(emp: Employee, period: Period, pay: Decimal, taxable_extra: Decimal = ZERO) -> tuple[list, list]:
-    # shortcut: bonuses count as ordinary wages here; CPF treats them as additional wages with a yearly ceiling.
-    # Fine for spot awards; upgrade before the first annual bonus in Singapore.
+    # Bonuses (additional wages for CPF) are rejected in the monthly inputs, so taxable_extra is arrears only.
     employee, _ = cpf(emp, period, pay + taxable_extra)
     deductions = [("CPF", "CPF (employee)", employee)] if employee else []
     return [("BASE", "Base salary", pay)], deductions

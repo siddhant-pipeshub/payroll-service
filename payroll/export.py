@@ -92,6 +92,8 @@ def write_all(slips: list[Payslip], directory: Path, kind: str) -> list[Path]:
     out = []
     for slip in slips:
         path = directory / f"{slip.employee.id}-{slip.period}.{kind}"
+        if path.resolve().parent != directory.resolve():
+            raise ValueError(f"employee id {slip.employee.id!r} would write outside {directory}")
         path.write_text(WRITERS[kind](slip), encoding="utf-8")
         out.append(path)
     return out

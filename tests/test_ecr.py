@@ -31,7 +31,8 @@ def test_ncp_days_for_joiners_and_leavers():
 
 def test_no_uan_is_left_out_with_a_warning():
     text, warnings = ecr.build([build_payslip(emp(uan=""), NOV)])
-    assert text == "" and warnings == ["E1 Asha Rao: no UAN yet, left out of this return"]
+    assert text == "" and warnings == ["E1 Asha Rao: no UAN yet, left out of this return; file a supplementary ECR "
+                                       "for 2026-11 once the UAN is assigned"]
 
 
 def test_challan_totals():
