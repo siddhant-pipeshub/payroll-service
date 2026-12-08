@@ -49,7 +49,8 @@ def month(pay: Decimal, ytd: Contributions, period: Period) -> Contributions:
 
 
 def year_to_date(emp: Employee, period: Period, pay_for: Callable[[Period], Decimal]) -> Contributions:
-    """Contributions from January up to, not including, `period`."""
+    """Contributions from January up to, not including, `period`. `pay_for` must give everything pensionable
+    each month paid (salary, arrears, bonuses), or the annual maximums are passed."""
     ytd = Contributions()
     for p in period.months_since(Period(period.year, 1)):
         if emp.active_in(p):
@@ -59,9 +60,8 @@ def year_to_date(emp: Employee, period: Period, pay_for: Callable[[Period], Deci
 
 def lines(emp: Employee, period: Period, pay: Decimal, pay_for: Callable[[Period], Decimal],
           taxable_extra: Decimal = ZERO) -> tuple[list, list]:
-    """`taxable_extra` (bonuses, taxable allowances) is pensionable and insurable like salary."""
-    # shortcut: the year to date counts salary only, not bonuses paid in earlier months; fine while bonuses are
-    # small next to the maximums, upgrade when payslips are archived and the year to date can be read back.
+    """`taxable_extra` (bonuses, taxable allowances, arrears) is pensionable and insurable like salary.
+    `pay_for` gives what each earlier month paid, the same way (payslip.paid_in)."""
     earned = pay + taxable_extra
     c = month(earned, year_to_date(emp, period, pay_for), period)
     earnings = [("BASE", "Base salary", pay)]

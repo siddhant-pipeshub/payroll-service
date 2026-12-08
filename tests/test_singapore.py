@@ -66,14 +66,14 @@ def test_journal_balances():
 
 def test_sample_singapore_staff():
     staff = [e for e in employees.load() if e.office == "SIN"]
-    assert [(e.id, e.residency) for e in staff] == [("E4001", "citizen"), ("E4002", "pr"), ("E4003", "foreigner")]
+    assert [(e.id, e.residency) for e in staff] == [("E4001", "citizen"), ("E4002", "pr3"), ("E4003", "foreigner")]
 
 
 def test_residency_is_required_in_singapore(tmp_path):
     path = tmp_path / "e.csv"
     path.write_text("id,name,office,annual_ctc,join_date,exit_date,tds_rate,residency,date_of_birth\n"
-                    "E1,A,SIN,1000,2025-01-01,,0,,\nE2,B,SIN,1000,2025-01-01,,0,pr,\n")
+                    "E1,A,SIN,1000,2025-01-01,,0,,\nE2,B,SIN,1000,2025-01-01,,0,pr3,\n")
     with pytest.raises(employees.EmployeeDataError) as err:
         employees.load(path)
     assert [p.split(": ", 1)[1] for p in err.value.problems] == [
-        "residency must be one of citizen, foreigner, pr in SIN", "date_of_birth is needed for CPF"]
+        "residency must be one of citizen, foreigner, pr1, pr2, pr3 in SIN", "date_of_birth is needed for CPF"]

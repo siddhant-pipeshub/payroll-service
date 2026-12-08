@@ -1,10 +1,11 @@
 """One employee's payslip for one month."""
 
 from decimal import Decimal
+from pathlib import Path
 
 from . import arrears
 from .countries import canada, india, singapore, uk
-from .inputs import NONE, Inputs
+from .inputs import DIR as INPUTS_DIR, NONE, Inputs, taxable_in
 from .models import Employee, PayLine, Payslip
 from .money import fmt
 from .offices import OFFICES
@@ -25,6 +26,16 @@ def monthly_pay(emp: Employee, period: Period) -> Decimal:
     if emp.exit_date is not None and emp.exit_date < period.last:
         pay = prorate_leaver(pay, emp.exit_date, period)
     return pay
+
+
+def paid_in(emp: Employee, period: Period, inputs_dir: Path | None = None) -> Decimal:
+    """The taxable pay an earlier month's payroll paid: salary, arrears and (when the monthly input files are
+    known) bonuses and taxable reimbursements. Used to rebuild a year to date."""
+    if not arrears.in_payroll(emp, period):
+        return Decimal(0)
+    owed = sum((amount for _, _, amount in arrears.lines(emp, period, monthly_pay)), Decimal(0))
+    extra = taxable_in(emp, period, inputs_dir) if inputs_dir else Decimal(0)
+    return monthly_pay(emp, period) + owed + extra
 
 
 def india_lines(emp: Employee, period: Period, pay: Decimal, taxable_extra: Decimal = Decimal(0),
@@ -66,7 +77,9 @@ def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -
         earnings, deductions = uk.lines(emp, period, pay, taxable_extra)
         employer = uk.employer_lines(emp, period, pay + taxable_extra)
     elif office.country == "CA":
-        pay_for = lambda p: monthly_pay(emp, p)  # noqa: E731
+        # Earlier months' inputs come from the same folder as this month's, or the default one.
+        history = (inputs.directory if inputs else None) or INPUTS_DIR
+        pay_for = lambda p: paid_in(emp, p, history)  # noqa: E731
         earnings, deductions = canada.lines(emp, period, pay, pay_for, taxable_extra)
         employer = canada.employer_lines(emp, period, pay + taxable_extra, pay_for)
     elif office.country == "SG":

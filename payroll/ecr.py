@@ -64,8 +64,14 @@ def member(slip: Payslip) -> Member | None:
                   epf, eps, epf - eps, ncp_days(slip))
 
 
+def in_return(slip: Payslip) -> Member | None:
+    """The slip's member line when it goes in this month's return: PF deducted and a UAN to file it under."""
+    return member(slip) if slip.employee.uan else None
+
+
 def build(slips: list[Payslip]) -> tuple[str, list[str]]:
-    """The ECR text, and warnings for the slips left out (no UAN yet: they go into a later return)."""
+    """The ECR text, and warnings for the slips left out. A member with no UAN yet is not filed automatically
+    later: once the UAN is assigned, file a supplementary ECR for this month with their line."""
     # shortcut: arrears go into this month's wages; EPFO wants them in a separate arrear ECR. Fine while arrears
     # are rare; upgrade before a company-wide revision is paid with arrears.
     lines, warnings = [], []
@@ -74,15 +80,17 @@ def build(slips: list[Payslip]) -> tuple[str, list[str]]:
         if m is None:
             continue
         if not s.employee.uan:
-            warnings.append(f"{s.employee.id} {s.employee.name}: no UAN yet, left out of this return")
+            warnings.append(f"{s.employee.id} {s.employee.name}: no UAN yet, left out of this return; file a "
+                            f"supplementary ECR for {s.period} once the UAN is assigned")
             continue
         lines.append(m.line())
     return "\n".join(lines) + ("\n" if lines else ""), warnings
 
 
 def totals(slips: list[Payslip]) -> dict[str, int]:
-    """The challan: what is paid to EPFO for the month (A/c 1 EPF, A/c 10 EPS, A/c 21 EDLI, A/c 2 admin)."""
-    members = [m for m in (member(s) for s in slips) if m is not None]
+    """The challan for this month's return (A/c 1 EPF, A/c 10 EPS, A/c 21 EDLI, A/c 2 admin): the same members
+    as `build`, so the challan matches the return."""
+    members = [m for m in (in_return(s) for s in slips) if m is not None]
     edli_wages = sum(m.edli_wages for m in members)
     epf_wages = sum(m.epf_wages for m in members)
     return {

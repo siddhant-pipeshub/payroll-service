@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from . import reimbursements
+from . import arrears, reimbursements
 from .models import Employee
+from .offices import OFFICES
 from .period import Period
 
 DIR = Path(__file__).resolve().parent.parent / "data" / "inputs"
@@ -69,6 +70,7 @@ NONE = Adjustments()
 class Inputs:
     period: Period
     rows: list[Input]
+    directory: Path | None = None  # where the monthly files are, so earlier months can be read back
 
     def for_employee(self, emp: Employee) -> Adjustments:
         mine = [r for r in self.rows if r.employee_id == emp.id]
@@ -121,15 +123,18 @@ def _check(row: dict, line: int, staff: dict[str, Employee]) -> list[str]:
     return problems
 
 
-def load(path: Path, period: Period, staff: list[Employee]) -> Inputs:
-    """The month's inputs, checked against the employee file. A missing file means no inputs this month."""
+def load(path: Path, period: Period, staff: list[Employee], only: str | None = None) -> Inputs:
+    """The month's inputs, checked against the employee file. A missing file means no inputs this month.
+    `only`: read one employee's rows and skip everyone else's."""
     if not path.exists():
-        return Inputs(period, [])
+        return Inputs(period, [], path.parent)
     by_id = {e.id: e for e in staff}
     rows, problems = [], []
     with open(path, newline="") as f:
         for line, row in enumerate(csv.DictReader(f), start=2):
             row = {k: (v or "").strip() for k, v in row.items()}
+            if only is not None and row.get("employee_id") != only:
+                continue
             found = _check(row, line, by_id)
             if found:
                 problems += found
@@ -138,7 +143,20 @@ def load(path: Path, period: Period, staff: list[Employee]) -> Inputs:
             if not emp.active_in(period):
                 problems.append(f"line {line}: {emp.id} is not employed in {period}")
                 continue
+            if arrears.joined_after_lock(emp, period):
+                problems.append(f"line {line}: {emp.id} joined after the lock and is first paid in {period.next()}: "
+                                f"move this row to {period.next()}.csv")
+                continue
+            if row["type"] == "BONUS" and OFFICES[emp.office].country == "SG":
+                # Bonuses are additional wages for CPF, with their own yearly ceiling; not supported yet.
+                problems.append(f"line {line}: bonuses in Singapore are not supported yet: pay {emp.id}'s by hand")
+                continue
             rows.append(Input(row["employee_id"], row["type"], row["code"], Decimal(row["amount"]), row.get("note", "")))
     if problems:
         raise InputsError(f"{path}:\n" + "\n".join(f"  {p}" for p in problems))
-    return Inputs(period, rows)
+    return Inputs(period, rows, path.parent)
+
+
+def taxable_in(emp: Employee, period: Period, directory: Path) -> Decimal:
+    """What an earlier month's inputs added to the employee's taxable pay."""
+    return load(path_for(period, directory), period, [emp], only=emp.id).for_employee(emp).taxable

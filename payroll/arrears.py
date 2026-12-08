@@ -4,7 +4,8 @@
   month, is first paid in `Revision.paid_from`; that payroll also pays the difference for every month since
   `effective_from`, each month worked out as it was paid (joining and leaving months pro-rated the same way).
 - Joiners after the lock day. Someone who joins after the month's payroll is locked is not in that month's run;
-  the next month pays their joining month as arrears.
+  the next month pays their joining month as arrears. Their inputs for the joining month go in the next month's
+  file too (inputs.py rejects them in the joining month).
 """
 
 from collections.abc import Callable
@@ -19,7 +20,11 @@ PayFor = Callable[[Employee, Period], Decimal]  # payslip.monthly_pay
 
 
 def joined_after_lock(emp: Employee, period: Period) -> bool:
-    return period.contains(emp.join_date) and emp.join_date > period.lock_date(lock_day())
+    """Joined after the month's lock day and still employed at the end of it, so the joining month is paid with
+    the next month's payroll. Someone who also leaves that month is paid in the month itself (there is no next
+    payroll for them)."""
+    return (period.contains(emp.join_date) and emp.join_date > period.lock_date(lock_day())
+            and (emp.exit_date is None or emp.exit_date > period.last))
 
 
 def in_payroll(emp: Employee, period: Period) -> bool:
