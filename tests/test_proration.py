@@ -11,6 +11,16 @@ def test_joiner_paid_from_joining_date():
     assert prorate_joiner(Decimal(30000), date(2026, 9, 16), SEP) == Decimal(15000)
 
 
+def test_joiner_in_a_31_day_month_counts_calendar_days():
+    # A joiner in October pays out of 31 days, not 30: 12 of 31 days is 12,000 of 31,000.
+    assert prorate_joiner(Decimal(31000), date(2026, 10, 20), Period(2026, 10)) == Decimal(12000)
+
+
+def test_joiner_in_february_counts_calendar_days():
+    # Half of a 28-day February is 14 days, not 15: 14 of 28 days is 14,000 of 28,000.
+    assert prorate_joiner(Decimal(28000), date(2026, 2, 15), Period(2026, 2)) == Decimal(14000)
+
+
 def test_leaver_paid_to_last_working_day():
     assert prorate_leaver(Decimal(30000), date(2026, 9, 10), SEP) == Decimal(10000)
 

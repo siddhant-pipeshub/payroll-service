@@ -50,6 +50,14 @@ def test_totals_match_the_lines():
             assert abs(slip.earnings - sum(line.shown for line in slip.lines if line.kind == "earning")) <= ONE_PAISA
 
 
+def test_joiner_in_a_31_day_month_is_prorated_by_calendar_days():
+    # October joiners in Bengaluru: 16/31 and 27/31 of a month, not 16/30 and 27/30 (Ann Garrett's report).
+    ananya = build_payslip(emp(1800000, join_date=date(2026, 10, 16)), Period(2026, 10))
+    vikram = build_payslip(emp(1350000, join_date=date(2026, 10, 5)), Period(2026, 10))
+    assert ananya.earnings == Decimal("77419.35")
+    assert vikram.earnings == Decimal("97983.87")
+
+
 def test_final_settlement_pays_unused_leave():
     leaver = emp(1200000, exit_date=date(2026, 3, 31), unused_leave_days=6)
     assert amounts(build_payslip(leaver, MAR))["LEAVE"] == Decimal("8000.00")  # 40,000 basic / 30 * 6
