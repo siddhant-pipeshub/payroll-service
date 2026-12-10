@@ -9,9 +9,10 @@ DAYS_PER_MONTH = 30  # Payroll policy §4: one day's pay is monthly basic / 30, 
 
 
 def prorate_joiner(amount: Decimal, join_date: date, period: Period) -> Decimal:
-    """Pay for the joining month: the days from the joining date to the end of the month."""
+    """Pay for the joining month: the days from the joining date to the end of the month, out of the month's
+    calendar days (Payroll policy §3: joining on 16 October pays 16/31)."""
     days = (period.last - join_date).days + 1
-    return amount * days / DAYS_PER_MONTH
+    return amount * days / period.days
 
 
 def prorate_leaver(amount: Decimal, exit_date: date, period: Period) -> Decimal:

@@ -9,6 +9,7 @@ from payroll.payslip import build_payslip
 from payroll.period import Period
 
 MAR = Period(2026, 3)
+OCT = Period(2026, 10)
 
 
 def emp(ctc, **kw):
@@ -24,6 +25,24 @@ def test_full_month_components():
     assert amounts(slip) == {"BASIC": Decimal("40000.00"), "HRA": Decimal("20000.00"), "SPECIAL": Decimal("40000.00"),
                              "PF": Decimal("4800.00"), "PT": Decimal("200.00"), "TDS": Decimal("9520.00")}
     assert slip.net_pay == Decimal("85480.00")
+
+
+def test_october_joiner_gross_counts_the_months_calendar_days():
+    # E1011 Ananya Rao (SRE-961): 16 of October's 31 days of 1,50,000, not 16/30.
+    slip = build_payslip(emp(1800000, join_date=date(2026, 10, 16)), OCT)
+    assert slip.earnings == Decimal("77419.35")
+
+
+def test_october_joiner_from_the_fifth_gross_counts_the_months_calendar_days():
+    # E1012 Vikram Shetty (SRE-961): 27 of October's 31 days of 1,12,500, not 27/30.
+    slip = build_payslip(emp(1350000, join_date=date(2026, 10, 5)), OCT)
+    assert slip.earnings == Decimal("97983.87")
+
+
+def test_november_joiner_gross_is_unchanged():
+    # E1013 Nisha Bhat (SRE-963): November has 30 days, so 15/30 of 1,35,000 is still right.
+    slip = build_payslip(emp(1620000, join_date=date(2026, 11, 16)), Period(2026, 11))
+    assert slip.earnings == Decimal("67500.00")
 
 
 def test_not_employed_in_period():
