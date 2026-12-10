@@ -9,6 +9,7 @@ from payroll.payslip import build_payslip
 from payroll.period import Period
 
 MAR = Period(2026, 3)
+OCT = Period(2026, 10)
 
 
 def emp(ctc, **kw):
@@ -54,6 +55,19 @@ def test_final_settlement_pays_unused_leave():
     leaver = emp(1200000, exit_date=date(2026, 3, 31), unused_leave_days=6)
     assert amounts(build_payslip(leaver, MAR))["LEAVE"] == Decimal("8000.00")  # 40,000 basic / 30 * 6
     assert "LEAVE" not in amounts(build_payslip(emp(1200000), MAR))
+
+
+def test_october_joiner_gross_uses_the_month_s_calendar_days():
+    # SRE-961 spot check on the October payroll run: 16/31 and 27/31 of the monthly CTC, not 16/30 and 27/30.
+    staff = {e.id: e for e in employees.load()}
+    assert build_payslip(staff["E1011"], OCT).earnings == Decimal("77419.35")  # 1,50,000 * 16/31
+    assert build_payslip(staff["E1012"], OCT).earnings == Decimal("97983.87")  # 1,12,500 * 27/31
+
+
+def test_november_joiner_gross_is_unchanged():
+    # November has 30 days, so 15/30 is also 15 of the month's calendar days.
+    staff = {e.id: e for e in employees.load()}
+    assert build_payslip(staff["E1013"], Period(2026, 11)).earnings == Decimal("67500.00")  # 1,35,000 * 15/30
 
 
 def test_london_payslip():
