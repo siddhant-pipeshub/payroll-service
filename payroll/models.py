@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from .money import to_minor, total
 from .period import Period
 
 
@@ -52,12 +51,12 @@ class PayLine:
     code: str
     label: str
     kind: str  # "earning" or "deduction" ("employer" for Payslip.employer)
-    amount: Decimal  # full precision
+    amount: Decimal  # rounded half up to the minor unit (money.to_minor)
 
     @property
     def shown(self) -> Decimal:
         """The amount printed on the payslip."""
-        return to_minor(self.amount)
+        return self.amount
 
 
 @dataclass(frozen=True)
@@ -75,12 +74,12 @@ class Payslip:
 
     @property
     def earnings(self) -> Decimal:
-        return total(line.amount for line in self.lines if line.kind == "earning")
+        return sum((line.amount for line in self.lines if line.kind == "earning"), Decimal(0))
 
     @property
     def deductions(self) -> Decimal:
-        return total(line.amount for line in self.lines if line.kind == "deduction")
+        return sum((line.amount for line in self.lines if line.kind == "deduction"), Decimal(0))
 
     @property
     def net_pay(self) -> Decimal:
-        return total(line.amount if line.kind == "earning" else -line.amount for line in self.lines)
+        return self.earnings - self.deductions

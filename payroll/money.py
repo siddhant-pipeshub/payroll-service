@@ -1,8 +1,10 @@
 """Money amounts are Decimals in the office's currency (INR, GBP, CAD, SGD).
 
-Amounts stay at full precision through a calculation and are rounded once, at the end, with `total` or
-`to_minor`. Rounding intermediate values throws away precision, and the error builds up across lines and
-employees (SRE-960).
+Every payslip line is rounded half up to the minor unit when the line is built, with `to_minor`. Payslip
+totals are the exact sums of those printed lines, so net pay is exactly gross earnings minus total deductions
+and the register, the bank file and the journal all agree to the paisa (SRE-959). Never round a payslip total
+on its own, and never feed payslip lines through `total`: that would round again and drift from the printed
+figures (SRE-960).
 """
 
 from collections.abc import Iterable

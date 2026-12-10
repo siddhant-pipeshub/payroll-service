@@ -31,23 +31,38 @@ def test_not_employed_in_period():
         build_payslip(emp(1200000, join_date=date(2026, 4, 1)), MAR)
 
 
-# Totals are rounded once from full precision (money.py), so they can sit a paisa away from a sum of rounded
-# figures. That is rounding noise, not an error: allow one minor unit.
-ONE_PAISA = Decimal("0.01")
-
-
+# Every line is rounded to the paisa when it is built (money.py), so totals are exact sums of the printed
+# lines and net pay is exactly gross earnings minus total deductions. No tolerance: policy §6.
 @pytest.mark.parametrize("ctc", ["1412000", "1567300", "2210750", "1104600", "987500", "1835000", "1234567.89"])
 @pytest.mark.parametrize("period", [Period(2026, 2), MAR])
-def test_net_pay_is_earnings_minus_deductions(ctc, period):
+def test_net_pay_is_exactly_earnings_minus_deductions(ctc, period):
     slip = build_payslip(emp(ctc, tds_rate=Decimal("0.11"), join_date=date(2026, 2, 10)), period)
-    assert abs(slip.net_pay - (slip.earnings - slip.deductions)) <= ONE_PAISA
+    assert slip.net_pay == slip.earnings - slip.deductions
 
 
 def test_totals_match_the_lines():
     for e in employees.load():
         if e.active_in(MAR):
             slip = build_payslip(e, MAR)
-            assert abs(slip.earnings - sum(line.shown for line in slip.lines if line.kind == "earning")) <= ONE_PAISA
+            assert slip.earnings == sum(line.amount for line in slip.lines if line.kind == "earning")
+            assert slip.deductions == sum(line.amount for line in slip.lines if line.kind == "deduction")
+
+
+@pytest.mark.parametrize("ctc,tds_rate,gross,deductions,net_pay", [
+    # November 2026 Bengaluru register: policy §6 figures from the bug report's mismatch sheet.
+    ("987500", "0.05", "82291.67", "8067.08", "74224.59"),  # E1005 Karthik Reddy
+    ("1541000", "0.14", "128416.67", "23479.37", "104937.30"),  # E1022 Aditya Menon
+    ("1290400", "0.09", "107533.33", "14575.06", "92958.27"),  # E1037 Pooja Shenoy
+    ("2081000", "0.17", "173416.67", "36589.75", "136826.92"),  # E1058 Sanjay Gowda
+    ("1650200", "0.12", "137516.67", "22510.70", "115005.97"),  # E1064 Ritu Kapoor
+    ("1050100", "0.06", "87508.33", "9398.88", "78109.45"),  # E1071 Naveen Prasad
+])
+def test_november_register_reconciles_to_the_paisa(ctc, tds_rate, gross, deductions, net_pay):
+    slip = build_payslip(emp(ctc, tds_rate=Decimal(tds_rate), join_date=date(2025, 1, 1)), Period(2026, 11))
+    assert slip.earnings == Decimal(gross)
+    assert slip.deductions == Decimal(deductions)
+    assert slip.net_pay == Decimal(net_pay)
+    assert slip.net_pay == slip.earnings - slip.deductions
 
 
 def test_final_settlement_pays_unused_leave():

@@ -7,7 +7,7 @@ from . import arrears
 from .countries import canada, india, singapore, uk
 from .inputs import DIR as INPUTS_DIR, NONE, Inputs, taxable_in
 from .models import Employee, PayLine, Payslip
-from .money import fmt
+from .money import fmt, to_minor
 from .offices import OFFICES
 from .period import Period
 from .proration import leave_encashment, prorate_joiner, prorate_leaver
@@ -92,11 +92,12 @@ def build_payslip(emp: Employee, period: Period, inputs: Inputs | None = None) -
     earnings += owed
     earnings += extra.earnings
     deductions += extra.deductions
-    # Lines keep full precision; Payslip rounds each total once (money.py).
-    lines = tuple(PayLine(code, label, "earning", amount) for code, label, amount in earnings) + tuple(
-        PayLine(code, label, "deduction", amount) for code, label, amount in deductions
+    # Every line is rounded half up to the paisa as it is built; Payslip totals are exact sums of these lines.
+    lines = tuple(PayLine(code, label, "earning", to_minor(amount)) for code, label, amount in earnings) + tuple(
+        PayLine(code, label, "deduction", to_minor(amount)) for code, label, amount in deductions
     )
-    return Payslip(emp, period, lines, tuple(PayLine(code, label, "employer", amount) for code, label, amount in employer))
+    return Payslip(emp, period, lines,
+                   tuple(PayLine(code, label, "employer", to_minor(amount)) for code, label, amount in employer))
 
 
 def render(slip: Payslip) -> str:
